@@ -288,9 +288,7 @@ function validateMeeting_(meeting, items) {
   }
   attendees.forEach(function (n) {
     if (!people[n]) {
-      warnings.push('ผู้เข้าร่วม "' + n + '" ไม่มีในชีต people จะไม่ได้รับอีเมล');
-    } else if (!people[n].email) {
-      warnings.push('ผู้เข้าร่วม "' + n + '" ยังไม่มีอีเมลในชีต people จะไม่ได้รับอีเมล');
+      warnings.push('ผู้เข้าร่วม "' + n + '" ไม่มีในชีต people');
     }
   });
 
@@ -317,7 +315,7 @@ function validateMeeting_(meeting, items) {
       if (looksLikeMultipleOwners_(owner)) {
         errors.push(where + 'owner "' + owner + '" มีหลายคน ให้แตกเป็นหลายแถว แถวละ 1 คน');
       } else if (!people[owner]) {
-        warnings.push(where + 'owner "' + owner + '" ไม่มีในชีต people จะไม่ได้รับเมลรายบุคคล');
+        warnings.push(where + 'owner "' + owner + '" ไม่มีในชีต people');
       }
     }
     if (!due) {

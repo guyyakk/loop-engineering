@@ -1,5 +1,5 @@
 /**
- * Image.gs — สร้างรูปสรุปการประชุมฉบับเต็ม สำหรับเซฟไปวางในกลุ่ม LINE
+ * Image.gs — สร้างรูปสรุปการประชุมฉบับเต็ม สำหรับวางในกลุ่ม LINE และให้ประธานลงชื่อรับรองมติ
  *
  * Apps Script วาดรูปเองไม่ได้ จึงต้องอ้อมผ่าน Google Slides:
  *   สร้าง/คัดลอกสไลด์ → ใส่ข้อความ → export เป็น PNG ผ่าน Slides API → เก็บลง Drive → ลบสไลด์ชั่วคราว
@@ -71,16 +71,15 @@ function buildMeetingImage_(meeting, items) {
     });
   });
 
-  var fileName = String(meeting.meeting_id || 'MOM') + '.png';
+  // ชื่อไฟล์มีเวลาออกรูปต่อท้าย และไม่ลบฉบับก่อน — รูปคือหลักฐานของมติ
+  // ถ้ามีการแก้แล้วออกรูปใหม่ ฉบับเดิมที่ประธานรับรองไปแล้วต้องยังเปิดดูได้
+  var fileName = String(meeting.meeting_id || 'MOM') + '_' +
+                 Utilities.formatDate(new Date(), tz_(), 'yyyyMMdd-HHmm') + '.png';
   var blob = retry_('ดาวน์โหลดรูป', function () {
     return UrlFetchApp.fetch(thumb.contentUrl).getBlob();
   }).setName(fileName);
 
   var folder = imageFolder_();
-  // ลบไฟล์ชื่อเดียวกันของประชุมนี้ที่สร้างไว้รอบก่อน กันสับสนว่าอันไหนล่าสุด
-  var old = folder.getFilesByName(fileName);
-  while (old.hasNext()) old.next().setTrashed(true);
-
   var file = folder.createFile(blob);
   var out = {
     url: file.getUrl(),
@@ -155,10 +154,13 @@ function imageModel_(meeting, items) {
     issues: splitLines_(meeting.open_issues),
     next_meeting: toDate_(meeting.next_meeting_at) ? fmtDateTime_(meeting.next_meeting_at) : '',
     meeting_id: String(meeting.meeting_id || '').trim(),
+    closed_at: toDate_(meeting.sent_at) ? fmtDateTime_(meeting.sent_at) : '',
+    // เวลาออกรูปฉบับนี้ — ถ้าต่างจากเวลาปิดประชุม แปลว่าเป็นฉบับที่แก้ภายหลัง
+    revised_at: revisedAt_(meeting.sent_at, new Date()),
     items: sorted.map(function (it) {
       return {
         task: String(it.task || '').trim(),
-        // ช่อง "ใคร" แคบ ชื่อเต็มจะตัดเป็นสองบรรทัดและดันแถวให้สูง จึงใช้ชื่อสั้น (ชื่อเต็มอยู่ในอีเมล)
+        // ช่อง "ใคร" แคบ ชื่อเต็มจะตัดเป็นสองบรรทัดและดันแถวให้สูง จึงใช้ชื่อสั้น (ชื่อเต็มอยู่ในชีต)
         owner: shortName_(String(it.owner || '-').trim(), everyone),
         due: fmtDate_(it.due_date),
         priority: String(it.priority || PRIORITY[1]),
@@ -191,7 +193,7 @@ function shortName_(full, everyone) {
  * บรรทัดรายชื่อผู้เข้าร่วมในรูป — ไม่ย่อตัวหนังสือ แต่ลดรายละเอียดเป็นขั้น
  *  1) ชื่อ-นามสกุลเต็ม ถ้าลงได้ภายในงบบรรทัด
  *  2) ชื่อสั้น
- *  3) ชื่อสั้นเท่าที่ลง + "และอีก N คน" (รายชื่อเต็มยังอยู่ในอีเมล)
+ *  3) ชื่อสั้นเท่าที่ลง + "และอีก N คน" (รายชื่อเต็มยังอยู่ในชีต)
  * ส่วนนี้จึงไม่มีวันเบียดตารางงาน ซึ่งเป็นส่วนสำคัญที่สุดของรูป
  */
 var ATTENDEE_MAX_LINES = 4;
@@ -208,6 +210,13 @@ function nameBlock_(names, everyone, size, w, maxLines) {
     if (fits(t)) return { text: t, level: 'cut', shown: k };
   }
   return { text: short[0] + ' และอีก ' + (short.length - 1) + ' คน', level: 'cut', shown: 1 };
+}
+
+/** คืนเวลาออกรูปถ้าห่างจากเวลาปิดประชุมเกิน 5 นาที (ถือว่าเป็นฉบับแก้ไข) ไม่งั้นคืนค่าว่าง */
+function revisedAt_(closedAt, now) {
+  var c = toDate_(closedAt);
+  if (!c || now.getTime() - c.getTime() < 5 * 60 * 1000) return '';
+  return fmtDateTime_(now);
 }
 
 function imageFooter_(meeting) {
@@ -281,7 +290,7 @@ function layout_(m, W, H, scale) {
   plan.parts.push({ t: 'text', y: y, h: subH, x: M, w: plan.inner, text: sub, size: f.sub, color: C.gray });
   y += subH + 10 * s;
 
-  var rolesH = 36 * s;
+  var rolesH = 44 * s; // สูงพอให้มีเส้นลงชื่อรับรองข้างชื่อประธานและผู้จด
   plan.parts.push({ t: 'roles', y: y, h: rolesH });
   y += rolesH + 12 * s;
 
@@ -363,6 +372,12 @@ function taskSection_(plan, m, y, x, w) {
     plan.parts.push({ t: 'row', y: y, h: h, x: x, w: w, col: col, i: i, item: it });
     y += h;
   });
+  if (m.more_items) {
+    var moreH = f.need * 1.6;
+    plan.parts.push({ t: 'text', y: y + 3 * s, h: moreH, x: x + 6 * s, w: w - 12 * s, size: f.need, color: C.red,
+                      text: 'และอีก ' + m.more_items + ' รายการที่ไม่พอพื้นที่ — ดูครบในชีต' });
+    y += moreH + 6 * s;
+  }
   return y;
 }
 
@@ -407,14 +422,22 @@ function drawPlan_(slide, m, plan, H) {
     } else if (p.t === 'roles') {
       rect_(slide, 0, p.y - 6 * s, W, 1, C.line);
       rect_(slide, 0, p.y + p.h, W, 1, C.line);
-      var roles = [['ประธาน', m.chair], ['ผู้จดบันทึก', m.note_taker],
-                   ['ผู้เข้าร่วม', m.attendees.length + ' คน']];
-      var cw = plan.inner / 3;
+      // ประธานกับผู้จดมีเส้นลงชื่อรับรองต่อท้าย กันปัญหา "ไม่เคยพูด / ไม่ได้ตกลงแบบนี้" หลังประชุม
+      var roles = [['ประธาน', m.chair, 0.38, true], ['ผู้จดบันทึก', m.note_taker, 0.38, true],
+                   ['ผู้เข้าร่วม', m.attendees.length + ' คน', 0.24, false]];
+      var rx = M;
       roles.forEach(function (r, i) {
-        var x = M + cw * i;
-        text_(slide, r[0], x, p.y + 2 * s, cw - 10 * s, f.roleK * 1.6, f.roleK, false, C.mute);
-        text_(slide, r[1], x, p.y + 2 * s + f.roleK * 1.5, cw - 10 * s, f.roleV * 1.7, f.roleV, true, C.ink);
-        if (i > 0) rect_(slide, x - 10 * s, p.y + 2 * s, 1, p.h - 6 * s, C.line);
+        var cw = plan.inner * r[2];
+        var nameW = r[3] ? cw * 0.55 : cw - 10 * s;
+        text_(slide, r[0], rx, p.y + 3 * s, nameW, f.roleK * 1.6, f.roleK, false, C.mute);
+        text_(slide, r[1], rx, p.y + 3 * s + f.roleK * 1.5, nameW, f.roleV * 1.7, f.roleV, true, C.ink);
+        if (r[3]) {
+          var sx = rx + cw * 0.57, sw = cw * 0.43 - 14 * s;
+          text_(slide, 'ลงชื่อรับรอง', sx, p.y + 3 * s, sw, f.roleK * 1.6, f.roleK, false, C.mute);
+          rect_(slide, sx, p.y + p.h - 9 * s, sw, 1, C.mute);
+        }
+        if (i > 0) rect_(slide, rx - 10 * s, p.y + 3 * s, 1, p.h - 6 * s, C.line);
+        rx += cw;
       });
 
     } else if (p.t === 'head') {
@@ -456,8 +479,11 @@ function drawPlan_(slide, m, plan, H) {
     } else if (p.t === 'foot') {
       rect_(slide, 0, p.y, W, p.h, C.band);
       var left = m.next_meeting ? 'ประชุมครั้งถัดไป  ' + m.next_meeting : '';
-      text_(slide, left, M, p.y + 6 * s, plan.inner * 0.7, p.h, f.foot, true, C.navy);
-      text_(slide, m.meeting_id, M + plan.inner * 0.7, p.y + 6 * s, plan.inner * 0.3, p.h,
+      text_(slide, left, M, p.y + 6 * s, plan.inner * 0.45, p.h, f.foot, true, C.navy);
+      var stamp = [m.meeting_id];
+      if (m.closed_at) stamp.push('ปิดประชุม ' + m.closed_at);
+      if (m.revised_at) stamp.push('ฉบับแก้ไข ' + m.revised_at);
+      text_(slide, stamp.join('  ·  '), M + plan.inner * 0.45, p.y + 6 * s, plan.inner * 0.55, p.h,
             f.foot, false, C.gray, SlidesApp.ParagraphAlignment.END);
     }
   });
@@ -504,15 +530,13 @@ function drawSlide_(pres, meeting, items) {
   if (plan.height > H) {
     var scale = Math.max(0.6, H / plan.height);
     plan = layout_(model, W, H, scale);
-    var keep = model.items.length;
-    while (plan.height > H && keep > 1) {
-      keep--;
-      var trimmed = imageModel_(meeting, items);
-      var rest = trimmed.items.length - keep;
-      trimmed.items = trimmed.items.slice(0, keep);
-      trimmed.issues = trimmed.issues.concat(['และอีก ' + rest + ' รายการ — ดูรายละเอียดในอีเมล']);
-      model = trimmed;
-      plan = layout_(model, W, H, scale);
+    // ตัดงานท้ายตารางออกทีละรายการ แต่รับเฉพาะเมื่อความสูงลดลงจริง
+    // ถ้าที่ล้นมาจากคอลัมน์ซ้าย การตัดงานไม่ช่วยอะไรและเสียข้อมูลเปล่า ๆ
+    var full = model.items;
+    for (var keep = full.length - 1; keep >= 1 && plan.height > H; keep--) {
+      var trimmed = Object.assign({}, model, { items: full.slice(0, keep), more_items: full.length - keep });
+      var tryPlan = layout_(trimmed, W, H, scale);
+      if (tryPlan.height < plan.height - 0.5) { model = trimmed; plan = tryPlan; }
     }
   }
 
@@ -530,7 +554,7 @@ function imagePayload_(meeting, items) {
     if (String(it.note || '').trim()) s += '  ·  ต้องใช้: ' + String(it.note).trim();
     return s;
   });
-  if (lim.rest) lines.push('และอีก ' + lim.rest + ' รายการ — ดูรายละเอียดในอีเมล');
+  if (lim.rest) lines.push('และอีก ' + lim.rest + ' รายการ — ดูรายละเอียดในชีต');
   if (!lines.length) lines.push('ไม่มีงานที่ต้องติดตามจากการประชุมนี้');
 
   return {

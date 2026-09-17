@@ -23,8 +23,11 @@
   .sub { margin-top:6px; font-size:23px; color:#495057; }
 
   .roles { display:flex; margin-top:18px; border-top:2px solid #e9ecef; border-bottom:2px solid #e9ecef; }
-  .role { flex:1; padding:10px 52px; border-right:2px solid #e9ecef; }
+  .role { flex:1; padding:10px 26px 10px 52px; border-right:2px solid #e9ecef; }
   .role:last-child { border-right:0; }
+  .role.sign { display:flex; gap:4%; padding-top:6px; padding-bottom:6px; }
+  .role.sign > div:first-child { width:55%; }
+  .role.sign .line { flex:1; border-bottom:2px solid #868e96; margin-bottom:12px; }
   .role .k { font-size:18px; color:#868e96; }
   .role .v { font-size:24px; font-weight:700; color:#212529; }
 
@@ -62,9 +65,11 @@
       <div class="sub">วันที่ 10 ก.ย. 2026 &nbsp;·&nbsp; เวลา 10:00–11:30 &nbsp;·&nbsp; สถานที่ ห้องประชุม 12502</div>
     </div>
     <div class="roles">
-      <div class="role"><div class="k">ประธาน</div><div class="v">สมหญิง ใจดี</div></div>
-      <div class="role"><div class="k">ผู้จดบันทึก</div><div class="v">สมศรี มีสุข</div></div>
-      <div class="role"><div class="k">ผู้เข้าร่วม</div><div class="v">6 คน</div></div>
+      <div class="role sign"><div><div class="k">ประธาน</div><div class="v">สมหญิง ใจดี</div></div>
+        <div class="line"><div class="k">ลงชื่อรับรอง</div></div></div>
+      <div class="role sign"><div><div class="k">ผู้จดบันทึก</div><div class="v">สมศรี มีสุข</div></div>
+        <div class="line"><div class="k">ลงชื่อรับรอง</div></div></div>
+      <div class="role" style="flex:0.63"><div class="k">ผู้เข้าร่วม</div><div class="v">6 คน</div></div>
     </div>
 
     <div class="cols">
@@ -122,7 +127,7 @@
 
     <div class="foot">
       <span>ประชุมครั้งถัดไป &nbsp;17 ก.ย. 2026 10:00</span>
-      <span>MOM-2026-001</span>
+      <span>MOM-2026-001 &nbsp;·&nbsp; ปิดประชุม 17 ก.ย. 2026 11:30</span>
     </div>
   </div>
 </div>

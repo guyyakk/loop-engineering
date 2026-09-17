@@ -12,82 +12,47 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-/**
- * สถานะที่หน้าเว็บต้องรู้ — โหมดส่ง และจำนวนคนที่มีอีเมลจริง
- * (ผู้ใช้ที่ใช้เฉพาะ Web App จะไม่เห็นเมนูในชีต จึงต้องเห็นข้อมูลพวกนี้ในหน้าเว็บ)
- */
+/** สถานะที่หน้าเว็บต้องรู้ — เวอร์ชันที่รันอยู่ และชื่อซ้ำในทะเบียน */
 function webContext() {
   return guarded_('webContext', function () {
   assertAllowed_();
-  var map = peopleMap_();
-  var total = 0, withEmail = 0;
-  Object.keys(map).forEach(function (n) {
-    if (!map[n].active) return;
-    total++;
-    if (map[n].email) withEmail++;
-  });
   return {
     build: (typeof BUILD_STAMP === 'string' ? BUILD_STAMP : ''),
-    dry_run: cfgBool_('DRY_RUN'),
-    send_individual: cfgBool_('SEND_INDIVIDUAL'),
-    people_total: total,
-    people_with_email: withEmail,
     duplicate_names: duplicateNames_()
   };
   });
 }
 
 /**
- * สลับโหมดทดสอบ/ส่งจริงจากหน้าเว็บ
- * เป็นการกระทำที่มีผลจริง (ปิดแล้วอีเมลจะออกทันทีที่กดปิดประชุม)
- * จึงให้หน้าเว็บถามยืนยันก่อนเรียกฟังก์ชันนี้เสมอ
- */
-function webSetDryRun(next) {
-  return guarded_('webSetDryRun', function () {
-  assertAllowed_();
-  props_().setProperty('DRY_RUN', next ? 'true' : 'false');
-  return webContext();
-  });
-}
-
-/**
- * ขั้นที่ 1 ของการปิดประชุม: บันทึก + ตรวจ + บอกว่าจะส่งถึงใครบ้าง
- * ยังไม่ส่งอะไรออกไป เพื่อให้คนได้เห็นรายชื่อผู้รับก่อนกดยืนยัน (human gate)
+ * ขั้นที่ 1 ของการปิดประชุม: บันทึก + ตรวจ แล้วบอกว่ากำลังจะปิดอะไร
+ * ยังไม่ปิดจริง เพื่อให้คนได้ทวนก่อนกดยืนยัน
  */
 function webPreview(p) {
   return guarded_('webPreview', function () {
   assertAllowed_();
   var saved = formSave(p, true);
   var meeting = findMeeting_(saved.meeting_id);
-  var r = recipientsOf_(meeting);
-  var warnings = saved.warnings.slice();
-  if (!r.to.length) {
-    warnings.push('ไม่มีผู้รับอีเมลเลย จะข้ามการส่งอีเมลและสร้างเฉพาะรูปกับข้อความสำหรับ LINE — ถ้าต้องการให้ส่งเมล ให้กรอกคอลัมน์ email ในชีต people');
-  }
   return {
     meeting_id: saved.meeting_id,
     errors: saved.errors,
-    warnings: warnings,
-    dry_run: cfgBool_('DRY_RUN'),
-    already_sent: String(meeting.status || '').toLowerCase() === STATUS.SENT,
-    sent_at: fmtDateTime_(meeting.sent_at),
-    to: r.to,
-    cc: r.cc,
-    send_individual: cfgBool_('SEND_INDIVIDUAL'),
+    warnings: saved.warnings,
+    already_closed: String(meeting.status || '').toLowerCase() === STATUS.SENT,
+    closed_at: fmtDateTime_(meeting.sent_at),
+    decision_count: splitLines_(meeting.decisions).length,
     item_count: getItems_(saved.meeting_id).length
   };
   });
 }
 
 /**
- * ขั้นที่ 2: ส่งจริง (ตามโหมด DRY_RUN) แล้วสร้างรูปกับข้อความสำหรับ LINE
+ * ขั้นที่ 2: ปิดประชุม แล้วสร้างรูปสรุปสำหรับให้ประธานรับรองและส่งเข้ากลุ่ม
  *
- * แบ่งเป็นสองช่วงโดยตั้งใจ:
- *  - ช่วงที่ถือล็อก = บันทึก + ตรวจ + อ่านสถานะ + ส่งอีเมล + ปั๊มสถานะเป็น sent
- *    ทั้งหมดนี้ต้องเป็นก้อนเดียวกัน ไม่งั้นเปิดสองแท็บแล้วกดพร้อมกันจะเห็นสถานะเป็น draft
- *    ทั้งคู่แล้วส่งอีเมลซ้ำ กลไกกันส่งซ้ำจะใช้ไม่ได้เลย
- *  - ช่วงที่ไม่ถือล็อก = สร้างรูป ซึ่งใช้เวลา 10–20 วินาทีและไม่แตะสถานะร่วม
- *    ถ้าถือล็อกไว้ตลอด คนอื่นจะกดบันทึกไม่ได้ทั้งที่ไม่จำเป็น
+ * ระบบไม่ส่งอีเมลแล้ว — รูปเป็นหลักฐานเดียวของมติ จึงประทับเวลาปิดประชุมครั้งแรกลงชีต
+ * (คอลัมน์ status = sent / sent_at) และไม่เขียนทับเวลานั้นอีก ถ้าแก้แล้วกดปิดซ้ำ
+ * รูปใหม่จะบอกทั้งเวลาปิดครั้งแรกและเวลาที่ออกรูปฉบับนี้ คนดูจะรู้ว่ามีการแก้ภายหลัง
+ *
+ *  - ช่วงที่ถือล็อก = บันทึก + ตรวจ + ประทับเวลาปิด ต้องเป็นก้อนเดียวกัน
+ *  - ช่วงที่ไม่ถือล็อก = สร้างรูป ซึ่งใช้เวลา 10–20 วินาที
  */
 function webFinish(p) {
   return guarded_('webFinish', function () {
@@ -100,25 +65,11 @@ function webFinish(p) {
     var meeting = findMeeting_(id);
     var out = { ok: true, meeting_id: id, errors: [], warnings: saved.warnings };
 
-    if (String(meeting.status || '').toLowerCase() === STATUS.SENT) {
-      out.already_sent = true;
-      out.sent_at = fmtDateTime_(meeting.sent_at);
+    if (String(meeting.status || '').toLowerCase() === STATUS.SENT && toDate_(meeting.sent_at)) {
+      out.already_closed = true;
     } else {
-      // อีเมลกับรูปเป็นอิสระต่อกัน ถ้าเมลมีปัญหาก็ยังต้องได้รูปกับข้อความสำหรับ LINE
-      try {
-        var res = sendSummaryEmails_(meeting, getItems_(id));
-        out.dry_run = res.dryRun;
-        out.recipients = res.to.length;
-        out.personal = res.personalCount;
-        out.quota_left = res.quotaLeft;
-        out.email_skipped = res.skipped || '';
-        if (!res.dryRun && !res.skipped) {
-          setCell_(SHEET.MEETINGS, meeting._row, 'status', STATUS.SENT);
-          setCell_(SHEET.MEETINGS, meeting._row, 'sent_at', new Date());
-        }
-      } catch (e) {
-        out.email_error = String(e.message || e);
-      }
+      setCell_(SHEET.MEETINGS, meeting._row, 'status', STATUS.SENT);
+      setCell_(SHEET.MEETINGS, meeting._row, 'sent_at', new Date());
     }
     return out;
   });
@@ -127,6 +78,7 @@ function webFinish(p) {
 
   var meeting = findMeeting_(prepared.meeting_id);
   var items = getItems_(prepared.meeting_id);
+  prepared.closed_at = fmtDateTime_(meeting.sent_at);
 
   try {
     var img = buildMeetingImage_(meeting, items);
@@ -137,7 +89,7 @@ function webFinish(p) {
     prepared.image_name = img.name;
     prepared.image_data = 'data:image/png;base64,' + img.base64;
   } catch (e) {
-    // รูปพังไม่ควรทำให้ทั้งขั้นตอนล้ม เพราะอีเมลส่งไปแล้ว
+    // รูปพังไม่ควรทำให้ทั้งขั้นตอนล้ม ประชุมถูกปิดและบันทึกไว้แล้ว กดปิดซ้ำเพื่อสร้างรูปใหม่ได้
     prepared.image_error = String(e.message || e);
   }
 
@@ -168,8 +120,8 @@ function webStartNew() {
  * เพิ่มคนใหม่เข้าทะเบียนรายชื่อจากหน้าฟอร์ม (ระหว่างประชุมมีคนมาเพิ่ม)
  *
  * ตั้งใจให้บันทึกลงชีต people จริง ไม่ใช่ใส่ชื่อเฉพาะประชุมนี้ เพราะถ้าไม่บันทึก
- * คนนั้นจะรับงานไม่ได้ (ไม่โผล่ใน dropdown ผู้รับผิดชอบ) และไม่ได้รับอีเมลสรุป
- * อีเมลกับแผนกไม่บังคับ เพราะระหว่างประชุมมักยังไม่รู้ ค่อยเติมทีหลังในชีตได้
+ * คนนั้นจะรับงานไม่ได้ (ไม่โผล่ใน dropdown ผู้รับผิดชอบ)
+ * แผนกไม่บังคับ เพราะระหว่างประชุมมักยังไม่รู้ ค่อยเติมทีหลังในชีตได้
  *
  * ถ้าชื่อซ้ำกับที่มีอยู่แล้วจะไม่สร้างแถวใหม่ แต่ถือว่าเลือกคนเดิม
  * และถ้าคนนั้นถูกปิดใช้งานไว้ (active = no) จะเปิดกลับให้

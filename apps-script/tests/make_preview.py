@@ -18,7 +18,7 @@ STUB = """
 <script>
 // ---- stub ของ google.script.run สำหรับทดสอบ UI เท่านั้น ----
 var CALLS = [];
-var FAKE_CTX = { build: '2026-09-10 21:30', dry_run: true, send_individual: false, people_total: 14, people_with_email: 0, duplicate_names: [] };
+var FAKE_CTX = { build: '2026-09-17 22:50', duplicate_names: [] };
 var FAKE_PEOPLE = [
   { name: 'กษมา', department: 'QA&QC' }, { name: 'นิภาพร', department: 'QA&QC' },
   { name: 'ปณชัย', department: 'QC' }, { name: 'สมชาย', department: 'QC' },
@@ -65,12 +65,6 @@ function makeApi() {
       later(function () { h.s(FAKE_CTX); });
     },
 
-    webSetDryRun: function (next) {
-      CALLS.push('webSetDryRun:' + next);
-      FAKE_CTX.dry_run = !!next;
-      later(function () { h.s(FAKE_CTX); });
-    },
-
     webStartNew: function () {
       CALLS.push('webStartNew');
       later(function () {
@@ -105,10 +99,9 @@ function makeApi() {
         });
         h.s({
           meeting_id: 'MOM-2026-001', errors: errors,
-          warnings: errors.length ? [] : ['ผู้เข้าร่วม "แขกรับเชิญ" ไม่มีในชีต people จะไม่ได้รับอีเมล'],
-          dry_run: true, already_sent: false, sent_at: '',
-          to: ['somchai@example.com', 'suda@example.com'], cc: [],
-          send_individual: false, item_count: (p.items || []).length
+          warnings: errors.length ? [] : ['ผู้เข้าร่วม "แขกรับเชิญ" ไม่มีในชีต people'],
+          already_closed: false, closed_at: '', decision_count: String(p.decisions || '').split(String.fromCharCode(10)).filter(Boolean).length,
+          item_count: (p.items || []).length
         });
       });
     },
@@ -118,8 +111,8 @@ function makeApi() {
       later(function () {
         h.s({
           ok: true, meeting_id: 'MOM-2026-001', errors: [], warnings: [],
-          dry_run: true, recipients: 2, personal: 0, quota_left: 97,
-          image_url: 'https://example.com/fake.png', image_name: 'MOM-2026-001.png',
+          already_closed: false, closed_at: '17 ก.ย. 2026 11:30',
+          image_url: 'https://example.com/fake.png', image_name: 'MOM-2026-001_20260917-1130.png',
           image_data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAACbklEQVR4nO3doVFFARAEwZcGEoEgPFIksf3mIsBQA921AZwZfc/b17eZRff8+gVm9uMJ2Cw8AZuFJ2Cz8ARsFt4zIEvAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iA4R8H/P7xafY3tiABm90WJGCz24IEbHZbkIDNbgsSsNltQQI2uy1IwGa3BQnY7LYgAZvdFiRgs9uCBGx2W5CAzW4LErDZbUECNrstSMBmtwUJ2Oy2IAGb3RYkYLPbggRsdluQgM1uCxKw2W1BAja7LUjAZrcFCdjstiABm90WJGCz24IEbHZbkIDNbgvynRDCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCs6wVoiKWJ9pJJ6gAAAABJRU5ErkJggg==',
           line_text: '📋 สรุปประชุม: ทดสอบระบบ\\n🗓 8 ก.ย. 2026\\n\\n📌 งานที่ต้องทำ (1)\\n1. สมชาย — ทดสอบปุ่มปิดประชุม · ครบ 10 ก.ย. 2026'
         });

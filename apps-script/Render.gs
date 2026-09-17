@@ -204,7 +204,7 @@ function buildLineText_(meeting, items) {
     }
   });
   if (lim.rest) {
-    lines.push('…และอีก ' + lim.rest + ' รายการ ดูรายละเอียดในอีเมล');
+    lines.push('…และอีก ' + lim.rest + ' รายการ ดูรายละเอียดในรูปสรุป');
   }
 
   var openIssues = splitLines_(meeting.open_issues);
