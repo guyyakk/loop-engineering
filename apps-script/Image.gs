@@ -138,17 +138,17 @@ function imageFolder_() {
  */
 function imageModel_(meeting, items) {
   var sorted = sortItems_(items);
-  var everyone = splitNames_(meeting.attendees).concat(splitNames_(meeting.absentees),
-    sorted.map(function (it) { return String(it.owner || ''); }));
+  // ในรูปทุกชื่อแสดงเป็น "ชื่อ + อักษรแรกของนามสกุล." (ชื่อเต็มอยู่ในชีต)
+  var show = displayNamer_(meetingNames_(meeting, sorted));
   return {
     title: String(meeting.title || 'สรุปการประชุม').trim(),
     date: fmtDate_(meeting.date),
     time: [fmtTime_(meeting.start_time), fmtTime_(meeting.end_time)].filter(String).join('–'),
     location: String(meeting.location || '').trim(),
-    chair: String(meeting.chair || '-').trim(),
-    note_taker: String(meeting.note_taker || '-').trim(),
-    attendees: splitNames_(meeting.attendees),
-    absentees: splitNames_(meeting.absentees),
+    chair: show(meeting.chair) || '-',
+    note_taker: show(meeting.note_taker) || '-',
+    attendees: splitNames_(meeting.attendees).map(show),
+    absentees: splitNames_(meeting.absentees).map(show),
     agenda: splitLines_(meeting.agenda),
     decisions: splitLines_(meeting.decisions),
     issues: splitLines_(meeting.open_issues),
@@ -160,8 +160,7 @@ function imageModel_(meeting, items) {
     items: sorted.map(function (it) {
       return {
         task: String(it.task || '').trim(),
-        // ช่อง "ใคร" แคบ ชื่อเต็มจะตัดเป็นสองบรรทัดและดันแถวให้สูง จึงใช้ชื่อสั้น (ชื่อเต็มอยู่ในชีต)
-        owner: shortName_(String(it.owner || '-').trim(), everyone),
+        owner: show(it.owner) || '-',
         due: fmtDate_(it.due_date),
         priority: String(it.priority || PRIORITY[1]),
         need: String(it.note || '').trim()
@@ -171,45 +170,21 @@ function imageModel_(meeting, items) {
 }
 
 /**
- * ชื่อสั้นสำหรับรูป: ใช้ชื่อต้น ถ้าในประชุมเดียวกันมีชื่อต้นซ้ำ ให้ต่อด้วยอักษรแรกของนามสกุล
- * เช่น "สมชาย ใจดี" + "สมชาย กล้าหาญ" -> "สมชาย จ." กับ "สมชาย ก."
- * สระหน้า (เ แ โ ใ ไ) ไม่ใช่อักษรย่อ จึงข้ามไปเอาพยัญชนะตัวแรก
- */
-function shortName_(full, everyone) {
-  var parts = String(full || '').trim().split(/\s+/);
-  if (parts.length < 2) return parts[0] || '';
-  var first = parts[0];
-  var seen = {};
-  (everyone || []).forEach(function (n) {
-    var p = String(n || '').trim().split(/\s+/);
-    if (p[0] === first) seen[String(n).trim()] = true;
-  });
-  if (Object.keys(seen).length <= 1) return first;
-  var initial = parts[parts.length - 1].replace(/^[เแโใไ]+/, '').charAt(0);
-  return initial ? first + ' ' + initial + '.' : first;
-}
-
-/**
- * บรรทัดรายชื่อผู้เข้าร่วมในรูป — ไม่ย่อตัวหนังสือ แต่ลดรายละเอียดเป็นขั้น
- *  1) ชื่อ-นามสกุลเต็ม ถ้าลงได้ภายในงบบรรทัด
- *  2) ชื่อสั้น
- *  3) ชื่อสั้นเท่าที่ลง + "และอีก N คน" (รายชื่อเต็มยังอยู่ในชีต)
- * ส่วนนี้จึงไม่มีวันเบียดตารางงาน ซึ่งเป็นส่วนสำคัญที่สุดของรูป
+ * บรรทัดรายชื่อในรูป — ไม่ย่อตัวหนังสือ ถ้าชื่อ (แบบย่อแล้ว) ยาวเกินงบบรรทัด
+ * จะแสดงเท่าที่ลง + "และอีก N คน" ส่วนนี้จึงไม่มีวันเบียดตารางงาน ซึ่งสำคัญที่สุดของรูป
  */
 var ATTENDEE_MAX_LINES = 4;
 
-function nameBlock_(names, everyone, size, w, maxLines) {
-  if (!names.length) return { text: '-', level: 'full' };
+function nameBlock_(names, size, w, maxLines) {
+  if (!names.length) return { text: '-', level: 'all' };
   var fits = function (t) { return lineCount_(t, size, w) <= maxLines; };
-  var full = names.join(' · ');
-  if (fits(full)) return { text: full, level: 'full' };
-  var short = names.map(function (n) { return shortName_(n, everyone); });
-  if (fits(short.join(' · '))) return { text: short.join(' · '), level: 'short' };
-  for (var k = short.length - 1; k >= 1; k--) {
-    var t = short.slice(0, k).join(' · ') + ' และอีก ' + (short.length - k) + ' คน';
+  var all = names.join(' · ');
+  if (fits(all)) return { text: all, level: 'all' };
+  for (var k = names.length - 1; k >= 1; k--) {
+    var t = names.slice(0, k).join(' · ') + ' และอีก ' + (names.length - k) + ' คน';
     if (fits(t)) return { text: t, level: 'cut', shown: k };
   }
-  return { text: short[0] + ' และอีก ' + (short.length - 1) + ' คน', level: 'cut', shown: 1 };
+  return { text: names[0] + ' และอีก ' + (names.length - 1) + ' คน', level: 'cut', shown: 1 };
 }
 
 /** คืนเวลาออกรูปถ้าห่างจากเวลาปิดประชุมเกิน 5 นาที (ถือว่าเป็นฉบับแก้ไข) ไม่งั้นคืนค่าว่าง */
@@ -324,12 +299,11 @@ function layout_(m, W, H, scale) {
 
 /** ผู้เข้าร่วม / วาระ / มติ / ประเด็นค้าง */
 function infoSections_(plan, m, y, x, w) {
-  var everyone = m.attendees.concat(m.absentees);
-  var att = nameBlock_(m.attendees, everyone, plan.f.body, w, ATTENDEE_MAX_LINES);
+  var att = nameBlock_(m.attendees, plan.f.body, w, ATTENDEE_MAX_LINES);
   plan.attendeeLevel = att.level;
   var lines = [att.text];
   if (m.absentees.length) {
-    lines.push(nameBlock_(m.absentees, everyone, plan.f.body, w - plan.f.body * 5, 2).text
+    lines.push(nameBlock_(m.absentees, plan.f.body, w - plan.f.body * 5, 2).text
                .replace(/^/, 'ไม่เข้าร่วม: '));
   }
   y = section_(plan, y, x, w, 'ผู้เข้าร่วมประชุม (' + m.attendees.length + ' คน)', lines);

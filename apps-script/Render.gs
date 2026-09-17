@@ -171,11 +171,12 @@ function buildPersonalEmailHtml_(meeting, ownerName, ownerItems) {
 function buildLineText_(meeting, items) {
   var sorted = sortItems_(items);
   var lim = limitItems_(sorted);
+  var show = displayNamer_(meetingNames_(meeting, sorted)); // ข้อความนี้ส่งเข้ากลุ่มเหมือนรูป จึงย่อชื่อแบบเดียวกัน
   var lines = [];
   lines.push('📋 สรุปประชุม: ' + String(meeting.title || '').trim());
   lines.push('🗓 ' + meetingHeadline_(meeting));
 
-  var attendees = splitNames_(meeting.attendees);
+  var attendees = splitNames_(meeting.attendees).map(show);
   if (attendees.length) {
     lines.push('👥 ผู้เข้าร่วม (' + attendees.length + '): ' + attendees.join(', '));
   }
@@ -197,7 +198,7 @@ function buildLineText_(meeting, items) {
 
   lines.push('📌 งานที่ต้องทำ (' + sorted.length + ')');
   lim.shown.forEach(function (it, i) {
-    lines.push((i + 1) + '. ' + String(it.owner).trim() + ' — ' + String(it.task).trim() +
+    lines.push((i + 1) + '. ' + show(it.owner) + ' — ' + String(it.task).trim() +
       ' · ครบ ' + fmtDate_(it.due_date));
     if (String(it.note || '').trim()) {
       lines.push('    ต้องใช้: ' + String(it.note).trim());

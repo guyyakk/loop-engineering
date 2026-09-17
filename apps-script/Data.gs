@@ -251,6 +251,54 @@ function splitNames_(s) {
     .filter(function (x) { return x.length > 0; });
 }
 
+/** ทุกชื่อที่ปรากฏในประชุมหนึ่ง ใช้ตัดสินว่าชื่อย่อชนกันไหม */
+function meetingNames_(meeting, items) {
+  return [meeting.chair, meeting.note_taker]
+    .concat(splitNames_(meeting.attendees), splitNames_(meeting.absentees),
+            (items || []).map(function (it) { return it.owner; }))
+    .map(function (n) { return String(n || '').trim(); })
+    .filter(String);
+}
+
+/**
+ * ชื่อสำหรับรูปและข้อความที่ส่งเข้ากลุ่ม: "Somchai Jaidee" -> "Somchai J."
+ *  - สั้นเท่ากันทุกคน ประชุมคนเยอะก็ขึ้นชื่อได้ครบกว่า และไม่เปิดเผยนามสกุลเต็มในรูปที่ส่งต่อกัน
+ *  - ถ้าย่อแล้วยังชนกับคนอื่นในประชุมเดียวกัน จะเติมตัวอักษรนามสกุลจนต่างกัน
+ *    เช่น Somchai Jaidee + Somchai Jantra -> "Somchai Jai." กับ "Somchai Jan."
+ *  - มีคำเดียว (ไม่มีนามสกุล) แสดงตามเดิม
+ *  - ชื่อไทยใช้กติกาเดียวกัน แต่ข้ามสระหน้า (เ แ โ ใ ไ) เพราะไม่ใช่อักษรย่อ: "สมชาย ใจดี" -> "สมชาย จ."
+ * คืนฟังก์ชันแปลงชื่อ เพื่อคำนวณการชนครั้งเดียวต่อประชุม
+ */
+function displayNamer_(names) {
+  var split = function (full) {
+    var parts = String(full || '').trim().split(/\s+/).filter(String);
+    if (parts.length < 2) return null;
+    return { first: parts[0], last: parts[parts.length - 1].replace(/^[เแโใไ]+/, '') };
+  };
+  var people = {};
+  (names || []).forEach(function (n) {
+    var p = split(n);
+    if (p && p.last) people[String(n).trim().toLowerCase()] = p;
+  });
+  var keys = Object.keys(people);
+
+  return function (full) {
+    var name = String(full || '').trim();
+    var me = split(name);
+    if (!me || !me.last) return name;
+    var myKey = name.toLowerCase();
+    for (var k = 1; k <= me.last.length; k++) {
+      var tag = (me.first + ' ' + me.last.slice(0, k)).toLowerCase();
+      var clash = keys.some(function (key) {
+        var o = people[key];
+        return key !== myKey && (o.first + ' ' + o.last.slice(0, k)).toLowerCase() === tag;
+      });
+      if (!clash) return me.first + ' ' + me.last.slice(0, k) + (k < me.last.length ? '.' : '');
+    }
+    return name; // ชื่อ-นามสกุลเหมือนกันทุกตัวอักษร ย่อยังไงก็แยกไม่ได้
+  };
+}
+
 /**
  * เจ้าภาพต้องเป็นคนเดียว — ดักคำที่บอกว่าใส่มาหลายคน
  * หมายเหตุ: ห้ามใช้ \b กับคำไทย เพราะ \b อิงขอบเขตของ [A-Za-z0-9_] ทำให้ไม่แมตช์ "และ"/"กับ" เลย
