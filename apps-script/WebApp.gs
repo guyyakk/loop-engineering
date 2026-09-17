@@ -16,6 +16,9 @@ function doGet() {
 function webContext() {
   return guarded_('webContext', function () {
   assertAllowed_();
+  // เปิดหน้าเว็บทีไร ชีต people ก็เรียบร้อยเสมอ แม้เพิ่มคนผ่านชีตโดยตรง
+  // จัดไม่สำเร็จ (เช่นล็อกไม่ว่าง) ก็ไม่เป็นไร หน้าเว็บต้องเปิดได้ก่อน
+  try { withDocumentLock_(tidyPeople_); } catch (e) { logError_('tidyPeople_', e); }
   return {
     build: (typeof BUILD_STAMP === 'string' ? BUILD_STAMP : ''),
     duplicate_names: duplicateNames_()
@@ -163,6 +166,7 @@ function webAddPerson(p) {
       ]);
     }
 
+    tidyPeople_();
     return { status: status, name: name, has_email: !!email, people: peopleList_() };
   });
   });

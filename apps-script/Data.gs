@@ -186,6 +186,48 @@ function duplicateNames_() {
 }
 
 /** ทะเบียนรายชื่อ: ชื่อ -> {email, department} เฉพาะคนที่ active */
+/**
+ * จัดชีต people ให้อ่านง่าย: เรียงตามแผนก แล้วตามชื่อ (คนไม่ระบุแผนกไว้ท้าย)
+ * และเก็บกวาดช่องว่างเกินในชื่อ เช่น "  Somchai  Jaidee " -> "Somchai Jaidee"
+ * แถวว่างถูกตัดทิ้ง เขียนกลับเฉพาะเมื่อมีอะไรเปลี่ยนจริง
+ * ต้องเรียกภายใน withDocumentLock_ เพราะย้ายแถวทั้งชีต
+ */
+function tidyPeople_() {
+  var sh = sheet_(SHEET.PEOPLE);
+  var last = sh.getLastRow(), cols = sh.getLastColumn();
+  if (last < 2 || cols < 1) return { changed: false };
+  var headers = sh.getRange(1, 1, 1, cols).getValues()[0].map(function (h) { return String(h).trim(); });
+  var iName = headers.indexOf('name'), iDept = headers.indexOf('department');
+  if (iName < 0) return { changed: false };
+
+  var before = sh.getRange(2, 1, last - 1, cols).getValues();
+  var clean = function (v) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : v; };
+  var rows = before
+    .filter(function (r) { return r.some(function (c) { return c !== '' && c !== null; }); })
+    .map(function (r) {
+      var out = r.slice();
+      out[iName] = clean(out[iName]);
+      if (iDept > -1) out[iDept] = clean(out[iDept]);
+      return out;
+    });
+
+  var key = function (s) { return String(s || '').toLowerCase(); };
+  rows.sort(function (a, b) {
+    var da = iDept > -1 ? key(a[iDept]) : '', db = iDept > -1 ? key(b[iDept]) : '';
+    if (!da !== !db) return da ? -1 : 1; // ไม่ระบุแผนกไว้ท้ายสุด
+    if (da !== db) return da < db ? -1 : 1;
+    var na = key(a[iName]), nb = key(b[iName]);
+    return na < nb ? -1 : na > nb ? 1 : 0;
+  });
+
+  // ตัดแถวว่างแล้วจำนวนแถวลดลง ต้องเติมแถวว่างท้ายตารางให้ครบเท่าเดิม ไม่งั้นข้อมูลแถวสุดท้ายเดิมค้างอยู่
+  while (rows.length < before.length) rows.push(new Array(cols).fill(''));
+  if (JSON.stringify(rows) === JSON.stringify(before)) return { changed: false };
+  sh.getRange(2, 1, rows.length, cols).setValues(rows);
+  invalidateTable_(SHEET.PEOPLE);
+  return { changed: true };
+}
+
 function peopleMap_() {
   var map = {};
   readTable_(SHEET.PEOPLE).forEach(function (p) {

@@ -316,9 +316,9 @@ suite('testAddNewPerson', function () {
   const rows = dumpSheet(ss, 'people');
   check('เพิ่มคนใหม่ -> ได้แถวในชีต people และอยู่ในรายชื่อที่ส่งกลับ',
     res.status === 'added' && rows.length === 4 &&
-    rows[3][0] === 'วิภา' && rows[3][3] === 'yes' &&
+    rows.some((r) => r[0] === 'วิภา' && r[3] === 'yes') &&
     res.people.some((p) => p.name === 'วิภา' && p.department === 'Production'),
-    JSON.stringify(rows[3]));
+    JSON.stringify(rows));
 });
 
 suite('testAddPersonWithoutEmail', function () {
@@ -335,8 +335,9 @@ suite('testAddDuplicatePerson', function () {
   const res = sb.webAddPerson({ name: '  สมชาย  ', email: 'other@example.com' });
   const rows = dumpSheet(ss, 'people');
   check('ชื่อซ้ำ -> ไม่สร้างแถวใหม่ และไม่ทับอีเมลเดิม',
-    res.status === 'exists' && rows.length === 3 && rows[1][1] === 'somchai@example.com',
-    'จำนวนแถว ' + (rows.length - 1) + ' อีเมล ' + rows[1][1]);
+    res.status === 'exists' && rows.length === 3 &&
+    rows.filter((r) => r[0] === 'สมชาย')[0][1] === 'somchai@example.com',
+    JSON.stringify(rows));
 });
 
 suite('testReactivatePerson', function () {
@@ -346,7 +347,7 @@ suite('testReactivatePerson', function () {
   const sb = makeSandbox(ss);
   const res = sb.webAddPerson({ name: 'สมชาย' });
   check('คนที่เคยปิดใช้งาน -> เปิดกลับให้แทนการสร้างซ้ำ',
-    res.status === 'reactivated' && dumpSheet(ss, 'people')[1][3] === 'yes', res.status);
+    res.status === 'reactivated' && dumpSheet(ss, 'people').filter((r) => r[0] === 'สมชาย')[0][3] === 'yes', res.status);
 });
 
 suite('testAddPersonValidation', function () {
@@ -558,6 +559,37 @@ suite('testCacheReducesFullSheetReads', function () {
   check('บันทึกหนึ่งครั้งอ่านทั้งชีตไม่เกิน 3 รอบต่อชีต',
     meetings.reads <= 3 && items.reads <= 3,
     'meetings=' + meetings.reads + ' items=' + items.reads);
+});
+
+suite('testTidyPeople', function () {
+  const ss = new FakeSpreadsheet();
+  seedSheet(ss, 'meetings', [MEET_HEADERS]);
+  seedSheet(ss, 'action_items', [ITEM_HEADERS]);
+  seedSheet(ss, 'people', [
+    ['name', 'email', 'department', 'active'],
+    ['  Chanida  Rattanakul ', '', 'QC', 'yes'],
+    ['Guest', '', '', 'yes'],
+    ['Jirayu Somboon', 'k@example.com', 'IT', 'yes'],
+    ['', '', '', ''],
+    ['boonsri Chaiyo', '', ' QC ', 'no'],
+    ['Gamon Prasert', '', 'QA', 'yes']
+  ]);
+  const sb = makeSandbox(ss);
+  sb.webContext();
+  const rows = dumpSheet(ss, 'people').slice(1);
+  const names = rows.map((r) => r[0]).filter(String);
+  check('เรียง people ตามแผนกแล้วตามชื่อ คนไม่มีแผนกไว้ท้าย และตัดแถวว่าง',
+    names.join('|') === 'Jirayu Somboon|Gamon Prasert|boonsri Chaiyo|Chanida Rattanakul|Guest',
+    names.join('|'));
+  check('ย้ายแถวแล้วข้อมูลคอลัมน์อื่นติดไปกับคนเดิม และเก็บกวาดช่องว่างเกิน',
+    rows[0][1] === 'k@example.com' && rows[2][2] === 'QC' && rows[2][3] === 'no' &&
+    rows.slice(5).every((r) => r.every((c) => c === '')),
+    JSON.stringify(rows));
+  const sh = ss.getSheetByName('people');
+  const writesBefore = sh.writes.length;
+  sb.webContext();
+  check('เรียงแล้วเปิดซ้ำ ไม่เขียนชีตซ้ำ', writesBefore > 0 && sh.writes.length === writesBefore,
+    'writes ' + writesBefore + ' -> ' + sh.writes.length);
 });
 
 /* ---------------------------------------------------- สรุปผล */
