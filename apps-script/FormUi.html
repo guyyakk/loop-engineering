@@ -180,6 +180,7 @@
   <span class="sp">
     <span id="status">กำลังโหลด…</span>
     <span id="mode" class="mode"></span>
+    <span id="backup" class="build"></span>
     <span id="build" class="build"></span>
   </span>
   <button class="btn" id="bSave" onclick="save(false)">บันทึกร่าง</button>
@@ -279,7 +280,7 @@ function renderPeople(selected) {
       d.dataset.name = name;
       d.onclick = function () {
         d.classList.toggle('on');
-        DIRTY = true;
+        markDirty();
         updatePickCounts();
       };
       row.appendChild(d);
@@ -292,7 +293,7 @@ function renderPeople(selected) {
       var chips = [].slice.call(row.querySelectorAll('.chip'));
       var turnOn = chips.some(function (c) { return !c.classList.contains('on'); });
       chips.forEach(function (c) { c.classList.toggle('on', turnOn); });
-      DIRTY = true;
+      markDirty();
       updatePickCounts();
     };
     row.appendChild(all);
@@ -335,8 +336,14 @@ function addRow(item) {
       }).join('') + '</select></td>' +
     '<td class="x"><button class="del" title="ลบแถวนี้" onclick="delRow(this)">×</button></td>';
   tb.appendChild(tr);
-  tr.querySelector('.task').addEventListener('input', function () { DIRTY = true; });
-  tr.querySelector('.note').addEventListener('input', function () { DIRTY = true; });
+  // ผู้รับผิดชอบที่ไม่อยู่ในทะเบียน (เช่นกู้คืนจากสำรอง) ต้องยังเลือกค้างไว้ ไม่ใช่หายเงียบ ๆ
+  var sel = tr.querySelector('.owner');
+  if (item.owner && sel.value !== item.owner) {
+    var o = document.createElement('option');
+    o.value = o.textContent = item.owner;
+    sel.appendChild(o);
+    sel.value = item.owner;
+  }
   return tr;
 }
 
@@ -349,7 +356,7 @@ function lastDue() {
 function delRow(btn) {
   btn.closest('tr').remove();
   renumber();
-  DIRTY = true;
+  markDirty();
 }
 
 function renumber() {
@@ -396,6 +403,109 @@ function collect() {
     next_meeting_at: el('next_meeting_at').value,
     items: items
   };
+}
+
+/* ---- สำรองร่างไว้ในเครื่อง ----
+   ระหว่างประชุมถ้าเผลอปิดแท็บ รีเฟรช หรือเน็ตหลุดก่อนกดบันทึก สิ่งที่พิมพ์จะหายหมด
+   จึงเก็บสำเนาลงเบราว์เซอร์ทุกครั้งที่แก้ (หน่วง 0.8 วินาที) และถามกู้คืนตอนเปิดหน้าใหม่
+   สำรองนี้อยู่ในเครื่องนี้เท่านั้น ไม่ได้ส่งไปไหน และจะถูกลบเมื่อบันทึกขึ้นชีตสำเร็จ */
+var DRAFT_KEY = 'mom-draft-v1';
+var DRAFT_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+var EDIT_SEQ = 0;      // นับจำนวนครั้งที่แก้ ใช้ดูว่ามีการพิมพ์เพิ่มระหว่างรอเซิร์ฟเวอร์ตอบไหม
+var BACKUP_TIMER = null;
+
+function markDirty() {
+  DIRTY = true;
+  EDIT_SEQ++;
+  clearTimeout(BACKUP_TIMER);
+  BACKUP_TIMER = setTimeout(backupDraft, 800);
+}
+
+function draftContent() {
+  var d = collect();
+  delete d.meeting_id; delete d.updated_at; delete d.force;
+  return d;
+}
+
+function backupDraft() {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      at: Date.now(), meeting_id: MEETING_ID, data: draftContent()
+    }));
+    var t = new Date();
+    el('backup').textContent = '· สำรองในเครื่องแล้ว ' +
+      ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+  } catch (e) {
+    // เบราว์เซอร์บางแบบปิด storage (โหมดไม่ระบุตัวตน) — ใช้งานต่อได้ แค่ไม่มีสำรอง
+    el('backup').textContent = '';
+  }
+}
+
+function readBackup() {
+  try {
+    var b = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+    if (!b || !b.data || Date.now() - b.at > DRAFT_MAX_AGE_MS) return null;
+    return b;
+  } catch (e) { return null; }
+}
+
+function clearBackup() {
+  clearTimeout(BACKUP_TIMER);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  el('backup').textContent = '';
+}
+
+/** ลบสำรองหลังเซิร์ฟเวอร์บันทึกสำเร็จ — ยกเว้นถ้าพิมพ์ต่อระหว่างรอ ซึ่งสำรองนั้นใหม่กว่าในชีต */
+function clearBackupIfUnchanged(seqAtSend) {
+  if (EDIT_SEQ === seqAtSend) clearBackup();
+}
+
+function hasContent(d) {
+  return !!(d.title || d.location || d.agenda || d.decisions || d.open_issues ||
+            (d.attendees && d.attendees.length) || (d.items && d.items.length));
+}
+
+/** เปิดหน้ามาแล้วเจอสำรองที่ต่างจากข้อมูลในชีต -> ถามว่าจะกู้คืนไหม */
+function offerRestore() {
+  var b = readBackup();
+  if (!b) return;
+  if (!hasContent(b.data) || JSON.stringify(b.data) === JSON.stringify(draftContent())) {
+    clearBackup();
+    return;
+  }
+  var t = new Date(b.at);
+  var when = t.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' +
+             ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+  var h = ['💾 <b>พบข้อมูลที่พิมพ์ค้างไว้แต่ยังไม่ได้บันทึก</b> (สำรองไว้เมื่อ ' + escAttr(when) + ')'];
+  h.push('ประชุม: <b>' + escAttr(b.data.title || '(ยังไม่มีชื่อ)') + '</b> · งาน ' +
+         (b.data.items || []).length + ' รายการ · ผู้เข้าร่วม ' + (b.data.attendees || []).length + ' คน');
+  if (b.meeting_id && MEETING_ID && b.meeting_id !== MEETING_ID) {
+    h.push('⚠ สำรองนี้มาจากประชุม ' + escAttr(b.meeting_id) + ' ถ้ากู้คืนจะใส่ลงประชุม ' +
+           escAttr(MEETING_ID) + ' ที่เปิดอยู่แทน');
+  }
+  h.push('<b>กดยืนยัน</b> = กู้คืนมาใส่ฟอร์ม · <b>กดยกเลิก</b> = ทิ้งสำรองนี้');
+  showConfirm(h.join('<br>'), function () { applyDraft(b.data); }, function () {
+    clearBackup();
+    setStatus('ทิ้งสำรองแล้ว');
+  });
+}
+
+function applyDraft(d) {
+  ['title', 'date', 'start_time', 'end_time', 'location', 'agenda', 'decisions', 'open_issues', 'next_meeting_at']
+    .forEach(function (k) { el(k).value = d[k] || ''; });
+  el('chair').innerHTML = personOptions(d.chair);
+  el('note_taker').innerHTML = personOptions(d.note_taker);
+  renderPeople(d.attendees || []);
+  var missing = (d.attendees || []).filter(function (n) {
+    return !PEOPLE.some(function (p) { return p.name === n; });
+  });
+  el('rows').innerHTML = '';
+  (d.items || []).forEach(addRow);
+  if (!(d.items || []).length) { addRow(); addRow(); addRow(); }
+  markDirty();
+  setStatus('กู้คืนแล้ว — ยังไม่ได้บันทึกขึ้นชีต');
+  show('ok', 'กู้คืนข้อมูลแล้ว ตรวจดูแล้วกด "บันทึกร่าง" เพื่อเก็บขึ้นชีต' +
+       (missing.length ? '\n\n⚠ ผู้เข้าร่วมที่ไม่อยู่ในทะเบียนแล้ว เลือกคืนให้ไม่ได้: ' + missing.join(', ') : ''));
 }
 
 function busy(on) {
@@ -449,13 +559,15 @@ function afterSave(res) {
 function save(check) {
   busy(true);
   setStatus('กำลังบันทึก…');
+  var seq = EDIT_SEQ;
   google.script.run
     .withSuccessHandler(function (res) {
       busy(false);
       afterSave(res);
+      clearBackupIfUnchanged(seq);
       MEETING_ID = res.meeting_id;
       el('mid').textContent = res.meeting_id;
-      DIRTY = false;
+      if (EDIT_SEQ === seq) DIRTY = false;
       setStatus('บันทึกล่าสุด ' + res.saved_at);
       if (check && res.errors.length) {
         show('err', 'ยังมีจุดที่ต้องแก้\n\n• ' + res.errors.join('\n• '));
@@ -475,9 +587,11 @@ function save(check) {
    ห้ามใช้ window.confirm(): หน้าเว็บของ Apps Script อยู่ใน iframe แบบ sandbox
    ที่ไม่มี allow-modals เบราว์เซอร์จะข้าม dialog แล้วคืนค่า false ทันที */
 var CONFIRM_ACTION = null;
+var CONFIRM_CANCEL = null;
 
-function showConfirm(html, action) {
+function showConfirm(html, action, onCancel) {
   CONFIRM_ACTION = action;
+  CONFIRM_CANCEL = onCancel || null;
   el('confirmText').innerHTML = html;
   el('confirm').style.display = 'block';
   el('confirm').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -486,6 +600,7 @@ function showConfirm(html, action) {
 function hideConfirm() {
   el('confirm').style.display = 'none';
   CONFIRM_ACTION = null;
+  CONFIRM_CANCEL = null;
 }
 
 function confirmYes() {
@@ -495,8 +610,10 @@ function confirmYes() {
 }
 
 function confirmNo() {
+  var cancel = CONFIRM_CANCEL;
   hideConfirm();
   setStatus('ยกเลิกแล้ว');
+  if (cancel) cancel();
 }
 
 /* ---- ปิดประชุม: บันทึก -> ตรวจ -> ยืนยันรายชื่อผู้รับ -> ส่งอีเมล + สร้างรูป ---- */
@@ -549,13 +666,14 @@ function doSend() {
 
 function showResult(r) {
   busy(false);
-  DIRTY = false;
   afterSave(r);
   if (!r.ok) {
     setStatus('ยังส่งไม่ได้');
     show('err', 'ยังปิดประชุมไม่ได้\n\n• ' + r.errors.join('\n• '));
     return;
   }
+  DIRTY = false;
+  clearBackup();
   MEETING_ID = r.meeting_id;
   el('mid').textContent = r.meeting_id;
   show('', '');
@@ -626,6 +744,7 @@ function doNewMeeting() {
   google.script.run
     .withSuccessHandler(function (data) {
       busy(false);
+      clearBackup();  // ผู้ใช้ยืนยันแล้วว่าเริ่มใหม่ สำรองของประชุมเก่าไม่ควรเด้งถามอีก
       init(data);
       show('', '');
       window.scrollTo(0, 0);
@@ -690,7 +809,7 @@ function submitNewPerson() {
       el('addPersonMsg').textContent =
         (res.status === 'added' ? 'เพิ่ม ' : 'มีอยู่แล้ว เลือกให้ ') + res.name +
         (res.has_email ? '' : ' (ยังไม่มีอีเมล จะไม่ได้รับสรุปทางเมล)');
-      DIRTY = true;
+      markDirty();
       el('newName').focus();
     })
     .withFailureHandler(function (e) {
@@ -804,9 +923,22 @@ function init(data) {
   if (!PEOPLE.length) show('err', 'ยังไม่มีรายชื่อในชีต people — ไปกรอกชื่อและอีเมลทีมก่อน แล้วเปิดฟอร์มนี้ใหม่');
 }
 
-google.script.run.withSuccessHandler(init)
-  .withFailureHandler(function (e) { show('err', 'โหลดข้อมูลไม่สำเร็จ: ' + e.message); })
+google.script.run
+  .withSuccessHandler(function (data) { init(data); offerRestore(); })
+  .withFailureHandler(function (e) {
+    show('err', 'โหลดข้อมูลไม่สำเร็จ: ' + e.message +
+         (readBackup() ? '\n\nข้อมูลที่พิมพ์ค้างไว้ยังสำรองอยู่ในเครื่องนี้ ลองรีเฟรชอีกครั้ง' : ''));
+  })
   .formInit();
+
+// พิมพ์ / เลือกวันที่ / เปลี่ยน dropdown ช่องไหนก็ตาม ถือว่าแก้ข้อมูลและต้องสำรอง
+// (ยกเว้นช่องเพิ่มคนใหม่และข้อความ LINE ซึ่งไม่ได้เป็นข้อมูลประชุม)
+['input', 'change'].forEach(function (type) {
+  document.addEventListener(type, function (e) {
+    if (e.target.closest('#addPerson, #result')) return;
+    markDirty();
+  });
+});
 
 google.script.run.withSuccessHandler(renderMode)
   .withFailureHandler(function () { el('mode').textContent = ''; })
