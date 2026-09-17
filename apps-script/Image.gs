@@ -1,5 +1,5 @@
 /**
- * Image.gs — สร้างรูปสรุปการประชุมฉบับเต็ม สำหรับวางในกลุ่ม LINE และให้ประธานลงชื่อรับรองมติ
+ * Image.gs — สร้างรูปสรุปการประชุมฉบับเต็ม สำหรับวางในกลุ่ม LINE และใช้อ้างอิงมติภายหลัง
  *
  * Apps Script วาดรูปเองไม่ได้ จึงต้องอ้อมผ่าน Google Slides:
  *   สร้าง/คัดลอกสไลด์ → ใส่ข้อความ → export เป็น PNG ผ่าน Slides API → เก็บลง Drive → ลบสไลด์ชั่วคราว
@@ -290,7 +290,7 @@ function layout_(m, W, H, scale) {
   plan.parts.push({ t: 'text', y: y, h: subH, x: M, w: plan.inner, text: sub, size: f.sub, color: C.gray });
   y += subH + 10 * s;
 
-  var rolesH = 44 * s; // สูงพอให้มีเส้นลงชื่อรับรองข้างชื่อประธานและผู้จด
+  var rolesH = 36 * s;
   plan.parts.push({ t: 'roles', y: y, h: rolesH });
   y += rolesH + 12 * s;
 
@@ -422,22 +422,14 @@ function drawPlan_(slide, m, plan, H) {
     } else if (p.t === 'roles') {
       rect_(slide, 0, p.y - 6 * s, W, 1, C.line);
       rect_(slide, 0, p.y + p.h, W, 1, C.line);
-      // ประธานกับผู้จดมีเส้นลงชื่อรับรองต่อท้าย กันปัญหา "ไม่เคยพูด / ไม่ได้ตกลงแบบนี้" หลังประชุม
-      var roles = [['ประธาน', m.chair, 0.38, true], ['ผู้จดบันทึก', m.note_taker, 0.38, true],
-                   ['ผู้เข้าร่วม', m.attendees.length + ' คน', 0.24, false]];
-      var rx = M;
+      var roles = [['ประธาน', m.chair], ['ผู้จดบันทึก', m.note_taker],
+                   ['ผู้เข้าร่วม', m.attendees.length + ' คน']];
+      var cw = plan.inner / 3;
       roles.forEach(function (r, i) {
-        var cw = plan.inner * r[2];
-        var nameW = r[3] ? cw * 0.55 : cw - 10 * s;
-        text_(slide, r[0], rx, p.y + 3 * s, nameW, f.roleK * 1.6, f.roleK, false, C.mute);
-        text_(slide, r[1], rx, p.y + 3 * s + f.roleK * 1.5, nameW, f.roleV * 1.7, f.roleV, true, C.ink);
-        if (r[3]) {
-          var sx = rx + cw * 0.57, sw = cw * 0.43 - 14 * s;
-          text_(slide, 'ลงชื่อรับรอง', sx, p.y + 3 * s, sw, f.roleK * 1.6, f.roleK, false, C.mute);
-          rect_(slide, sx, p.y + p.h - 9 * s, sw, 1, C.mute);
-        }
-        if (i > 0) rect_(slide, rx - 10 * s, p.y + 3 * s, 1, p.h - 6 * s, C.line);
-        rx += cw;
+        var x = M + cw * i;
+        text_(slide, r[0], x, p.y + 2 * s, cw - 10 * s, f.roleK * 1.6, f.roleK, false, C.mute);
+        text_(slide, r[1], x, p.y + 2 * s + f.roleK * 1.5, cw - 10 * s, f.roleV * 1.7, f.roleV, true, C.ink);
+        if (i > 0) rect_(slide, x - 10 * s, p.y + 2 * s, 1, p.h - 6 * s, C.line);
       });
 
     } else if (p.t === 'head') {
