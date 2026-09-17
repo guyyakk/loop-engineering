@@ -6,13 +6,6 @@
  * ฟอร์มนี้จึงเป็นหน้าหลักในการใช้งาน ส่วนชีตเป็นแค่ที่เก็บข้อมูลเบื้องหลัง
  */
 
-function openNoteForm() {
-  var html = HtmlService.createHtmlOutputFromFile('FormUi')
-    .setWidth(1000)
-    .setHeight(720);
-  ui_().showModalDialog(html, 'จดประชุม');
-}
-
 /* ---------------------------------------------------------- ตัวช่วยแปลงวันที่ */
 
 function ymd_(v) {

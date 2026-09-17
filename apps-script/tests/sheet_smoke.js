@@ -41,6 +41,7 @@ function makeSandbox(ss) {
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k) => (k in props ? props[k] : null),
+        getProperties: () => props, // อ้างถึงก้อนเดียวกัน เทสต์ที่เปลี่ยนค่ากลางทางจึงยังเห็นผล
         setProperty: (k, v) => { props[k] = v; }
       })
     },
@@ -575,7 +576,7 @@ suite('testTidyPeople', function () {
     ['Gamon Prasert', '', 'QA', 'yes']
   ]);
   const sb = makeSandbox(ss);
-  sb.webContext();
+  sb.webInit();
   const rows = dumpSheet(ss, 'people').slice(1);
   const names = rows.map((r) => r[0]).filter(String);
   check('เรียง people ตามแผนกแล้วตามชื่อ คนไม่มีแผนกไว้ท้าย และตัดแถวว่าง',
@@ -587,7 +588,7 @@ suite('testTidyPeople', function () {
     JSON.stringify(rows));
   const sh = ss.getSheetByName('people');
   const writesBefore = sh.writes.length;
-  sb.webContext();
+  sb.webInit();
   check('เรียงแล้วเปิดซ้ำ ไม่เขียนชีตซ้ำ', writesBefore > 0 && sh.writes.length === writesBefore,
     'writes ' + writesBefore + ' -> ' + sh.writes.length);
 });

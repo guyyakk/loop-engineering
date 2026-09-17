@@ -1,10 +1,10 @@
 /**
- * Data.gs — อ่านข้อมูลจากชีตและตรวจความถูกต้องก่อนส่ง
+ * Data.gs — อ่าน/เขียนชีต ทะเบียนรายชื่อ และตรวจความถูกต้องก่อนปิดประชุม
  *
- * กฎที่บังคับตั้งแต่แถวแรก (ดู docs/MOM_SYSTEM_DESIGN.md ข้อ 3):
+ * กฎที่บังคับ (ดู docs/MOM_SYSTEM_DESIGN.md ข้อ 3):
+ *  - task ต้องไม่ว่าง
  *  - owner ต้องมีและต้องเป็นคนเดียว
  *  - due_date ต้องมีและต้องไม่ย้อนหลังกว่าวันประชุม
- *  - task ต้องยาวกว่า 10 ตัวอักษร
  */
 
 function ss_() {
@@ -14,11 +14,7 @@ function ss_() {
   if (s) return s;
   var id = cfg_('SPREADSHEET_ID');
   if (id) return SpreadsheetApp.openById(id);
-  throw new Error('หาสเปรดชีตไม่เจอ — เปิดชีตแล้วสั่ง MOM → ตั้งค่าเริ่มต้น หนึ่งครั้งเพื่อบันทึก SPREADSHEET_ID');
-}
-
-function ui_() {
-  return SpreadsheetApp.getUi();
+  throw new Error('หาสเปรดชีตไม่เจอ — เปิดชีตแล้วสั่งเมนู MOM → ตั้งค่าเริ่มต้น หนึ่งครั้งเพื่อบันทึก SPREADSHEET_ID');
 }
 
 function sheet_(name) {
@@ -244,25 +240,6 @@ function peopleMap_() {
   return map;
 }
 
-/**
- * เลือกการประชุมที่จะทำงานด้วย
- * 1) ถ้าเคอร์เซอร์อยู่ในชีต meetings ให้ใช้แถวนั้น
- * 2) ถ้าไม่ใช่ ให้ใช้แถวล่างสุดที่ยังเป็น draft
- * 3) ถ้าไม่มี draft เลย ให้ใช้แถวล่างสุด
- */
-function getActiveMeeting_() {
-  var rows = readTable_(SHEET.MEETINGS);
-  if (!rows.length) throw new Error('ยังไม่มีข้อมูลในชีต "meetings" — สั่งเมนู MOM → เพิ่มการประชุมใหม่ ก่อน');
-
-  var active = ss_().getActiveSheet();
-  if (active.getName() === SHEET.MEETINGS) {
-    var r = active.getActiveRange() ? active.getActiveRange().getRow() : 0;
-    var hit = rows.filter(function (m) { return m._row === r; })[0];
-    if (hit) return hit;
-  }
-  var drafts = rows.filter(function (m) { return String(m.status || '').toLowerCase() !== STATUS.SENT; });
-  return drafts.length ? drafts[drafts.length - 1] : rows[rows.length - 1];
-}
 
 function getItems_(meetingId) {
   return readTable_(SHEET.ITEMS).filter(function (it) {
@@ -421,19 +398,4 @@ function validateMeeting_(meeting, items) {
   });
 
   return { errors: errors, warnings: warnings };
-}
-
-/** รายชื่อผู้รับอีเมลรวม = ผู้เข้าร่วม + ผู้ที่ระบุใน absentees ที่มีอีเมล + CC จาก config */
-function recipientsOf_(meeting) {
-  var people = peopleMap_();
-  var emails = [];
-  splitNames_(meeting.attendees).concat(splitNames_(meeting.absentees)).forEach(function (n) {
-    var p = people[n];
-    if (p && p.email && emails.indexOf(p.email) === -1) emails.push(p.email);
-  });
-  var cc = String(cfg_('CC_EMAILS') || '')
-    .split(',')
-    .map(function (x) { return x.trim(); })
-    .filter(function (x) { return x.length > 0; });
-  return { to: emails, cc: cc };
 }

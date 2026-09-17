@@ -12,17 +12,20 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-/** สถานะที่หน้าเว็บต้องรู้ — เวอร์ชันที่รันอยู่ และชื่อซ้ำในทะเบียน */
-function webContext() {
-  return guarded_('webContext', function () {
+/**
+ * ทุกอย่างที่หน้าเว็บต้องใช้ตอนเปิด ในการเรียกครั้งเดียว
+ * (เดิมแยกสองคำขอ แต่ละคำขอต้องปลุก Apps Script และตรวจสิทธิ์ใหม่ การเปิดหน้าจึงช้าเป็นสองเท่า)
+ */
+function webInit() {
+  return guarded_('webInit', function () {
   assertAllowed_();
-  // เปิดหน้าเว็บทีไร ชีต people ก็เรียบร้อยเสมอ แม้เพิ่มคนผ่านชีตโดยตรง
+  // จัดชีต people ก่อนอ่าน รายชื่อที่ส่งกลับจะได้เรียบร้อยเสมอ แม้เพิ่มคนผ่านชีตโดยตรง
   // จัดไม่สำเร็จ (เช่นล็อกไม่ว่าง) ก็ไม่เป็นไร หน้าเว็บต้องเปิดได้ก่อน
   try { withDocumentLock_(tidyPeople_); } catch (e) { logError_('tidyPeople_', e); }
-  return {
-    build: (typeof BUILD_STAMP === 'string' ? BUILD_STAMP : ''),
-    duplicate_names: duplicateNames_()
-  };
+  var data = formInit();
+  data.build = (typeof BUILD_STAMP === 'string' ? BUILD_STAMP : '');
+  data.duplicate_names = duplicateNames_();
+  return data;
   });
 }
 

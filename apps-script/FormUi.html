@@ -861,12 +861,12 @@ function init(data) {
 }
 
 google.script.run
-  .withSuccessHandler(function (data) { init(data); offerRestore(); })
+  .withSuccessHandler(function (data) { renderContext(data); init(data); offerRestore(); })
   .withFailureHandler(function (e) {
     show('err', 'โหลดข้อมูลไม่สำเร็จ: ' + e.message +
          (readBackup() ? '\n\nข้อมูลที่พิมพ์ค้างไว้ยังสำรองอยู่ในเครื่องนี้ ลองรีเฟรชอีกครั้ง' : ''));
   })
-  .formInit();
+  .webInit();
 
 // พิมพ์ / เลือกวันที่ / เปลี่ยน dropdown ช่องไหนก็ตาม ถือว่าแก้ข้อมูลและต้องสำรอง
 // (ยกเว้นช่องเพิ่มคนใหม่และข้อความ LINE ซึ่งไม่ได้เป็นข้อมูลประชุม)
@@ -876,10 +876,6 @@ google.script.run
     markDirty();
   });
 });
-
-google.script.run.withSuccessHandler(renderContext)
-  .withFailureHandler(function () {})
-  .webContext();
 
 window.addEventListener('beforeunload', function (e) {
   if (DIRTY) { e.preventDefault(); e.returnValue = ''; }

@@ -60,9 +60,12 @@ function makeApi() {
       });
     },
 
-    webContext: function () {
-      CALLS.push('webContext');
-      later(function () { h.s(FAKE_CTX); });
+    webInit: function () {
+      CALLS.push('webInit');
+      var api2 = makeApi();
+      api2.withSuccessHandler(function (data) {
+        h.s(Object.assign(data, FAKE_CTX));
+      }).formInit();
     },
 
     webStartNew: function () {

@@ -41,21 +41,6 @@ function logError_(fnName, e) {
   }
 }
 
-/** บันทึกข้อสังเกตที่ไม่ใช่ error ลงชีต log ใช้ตอนต้องรู้ว่าเกิดอะไรขึ้นจริงบนเครื่องผู้ใช้ */
-function logInfo_(fnName, message) {
-  try {
-    var sh = ss_().getSheetByName(LOG_SHEET);
-    if (!sh) {
-      sh = ss_().insertSheet(LOG_SHEET);
-      sh.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]);
-      sh.setFrozenRows(1);
-    }
-    sh.appendRow([new Date(), currentUserEmail_(), fnName, String(message).slice(0, 900)]);
-  } catch (ignored) {
-    Logger.log('เขียน log ไม่สำเร็จ: %s', ignored.message);
-  }
-}
-
 function currentUserEmail_() {
   try {
     return String(Session.getActiveUser().getEmail() || '').trim();
@@ -69,7 +54,7 @@ function currentUserEmail_() {
  *
  * ตอนนี้ access = MYSELF อยู่ ฟังก์ชันนี้จึงไม่มีผลกับการใช้งานปกติ
  * แต่ต้องมีไว้ก่อน เพราะวันที่เปิดให้ทีมใช้ ถ้าไม่มีด่านนี้ ใครมีลิงก์ก็เขียนข้อมูล
- * และสั่งส่งอีเมลจากบัญชีเจ้าของได้ทันที
+ * ในนามบัญชีเจ้าของได้ทันที
  *
  * เกณฑ์: เจ้าของสคริปต์ผ่านเสมอ · คนที่มีอีเมลอยู่ในชีต people และยัง active ผ่าน
  * ถ้าระบุตัวตนไม่ได้ (บางบัญชีไม่ยอมบอกอีเมล) ให้ผ่าน เพราะการเข้าถึงถูกคุมที่ระดับ

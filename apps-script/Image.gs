@@ -2,12 +2,13 @@
  * Image.gs — สร้างรูปสรุปการประชุมฉบับเต็ม สำหรับวางในกลุ่ม LINE และใช้อ้างอิงมติภายหลัง
  *
  * Apps Script วาดรูปเองไม่ได้ จึงต้องอ้อมผ่าน Google Slides:
- *   สร้าง/คัดลอกสไลด์ → ใส่ข้อความ → export เป็น PNG ผ่าน Slides API → เก็บลง Drive → ลบสไลด์ชั่วคราว
+ *   สร้างสไลด์ชั่วคราว → ส่งคำสั่งวาดทั้งหมดในคำขอเดียว → export เป็น PNG → เก็บลง Drive → ลบสไลด์
  *
  * ต้องเปิด Advanced Google Service ชื่อ "Slides" ก่อนใช้ (ดู apps-script/README.md)
  *
- * รูปต้องมีข้อมูลครบเหมือนบันทึกการประชุมจริง ไม่ใช่แค่รายการงาน:
- * ชื่อประชุม / วันเวลา-สถานที่ / ผู้เข้าร่วม / วาระ / มติ / งาน (What-Who-When-ต้องใช้อะไร) / ประเด็นค้าง
+ * ทำไมไม่ใช้ SlidesApp: การวาดกล่องข้อความหนึ่งกล่องด้วย SlidesApp ต้องเรียกบริการ 6–10 ครั้ง
+ * รูปหนึ่งรูปมีกว่า 60 กล่อง จึงกลายเป็นหลายร้อยรอบและกินเวลาส่วนใหญ่ของการปิดประชุม
+ * batchUpdate ส่งคำสั่งทั้งหมดไปครั้งเดียว และเป็น atomic — ถ้าพังก็ไม่เหลือสไลด์วาดค้างครึ่ง ๆ
  */
 
 /**
@@ -17,11 +18,13 @@
  */
 var CANVAS_W = 480;
 var CANVAS_MAX_H = 2400; // กันกรณีประชุมยาวผิดปกติจนได้รูปสูงเกินจะเปิดดูไหว
+var EMU_PER_PT = 12700;
 
 /**
  * ลองใหม่เมื่อ API ภายนอกสะดุด
  * Slides API และการดาวน์โหลดไฟล์ล้มชั่วคราวได้เป็นปกติ ถ้าไม่ลองซ้ำ ผู้ใช้จะไม่ได้รูป
  * ทั้งที่รอแป๊บเดียวก็ผ่าน — หน่วงเพิ่มขึ้นทุกครั้งเพื่อไม่ไปกระหน่ำซ้ำตอนระบบปลายทางแย่อยู่
+ * ใช้เฉพาะคำสั่งที่เรียกซ้ำได้ปลอดภัย (อ่าน/สร้างใหม่) ห้ามใช้กับ batchUpdate ที่อาจสำเร็จไปแล้ว
  */
 function retry_(label, fn) {
   var lastError;
@@ -38,86 +41,86 @@ function retry_(label, fn) {
 }
 
 function buildMeetingImage_(meeting, items) {
-  var templateId = String(cfg_('SLIDE_TEMPLATE_ID') || '').trim();
-  var presId, pres;
-
-  if (templateId) {
-    // โหมดเทมเพลต: คัดลอกไฟล์ที่ผู้ใช้ออกแบบเอง แล้วแทนที่ placeholder
-    var copy = DriveApp.getFileById(templateId).makeCopy('MOM-temp-' + Date.now());
-    presId = copy.getId();
-    pres = SlidesApp.openById(presId);
-    fillTemplate_(pres, meeting, items);
-  } else {
-    // โหมดวาดเอง: ไม่ต้องเตรียมไฟล์อะไรล่วงหน้า
-    // ขอผืนผ้าใบสูงตามเนื้อหา (รูปที่ export กว้าง 1600px เสมอ ยิ่งสูงตัวหนังสือยิ่งไม่เล็กลง)
-    // ถ้า Slides ไม่ยอมกำหนดขนาด จะได้ 16:9 ตามค่าเริ่มต้น ซึ่งเลย์เอาต์มีโหมดรองรับอยู่แล้ว
-    var wantH = Math.min(Math.max(layout_(imageModel_(meeting, items), CANVAS_W, 9999, 1).height, 420),
-                         CANVAS_MAX_H);
-    presId = createPresentation_('MOM-temp-' + Date.now(), CANVAS_W, wantH);
-    pres = SlidesApp.openById(presId);
-    if (!pres.getSlides().length) pres.appendSlide(SlidesApp.PredefinedLayout.BLANK);
-    logInfo_('buildMeetingImage_',
-             'ขอผืนผ้าใบ ' + Math.round(CANVAS_W) + 'x' + Math.round(wantH) +
-             ' ได้จริง ' + Math.round(pres.getPageWidth()) + 'x' + Math.round(pres.getPageHeight()));
-    drawSlide_(pres, meeting, items);
-  }
-  pres.saveAndClose();
-
-  var pageId = SlidesApp.openById(presId).getSlides()[0].getObjectId();
-  var thumb = retry_('แปลงสไลด์เป็นรูป', function () {
-    return Slides.Presentations.Pages.getThumbnail(presId, pageId, {
-      'thumbnailProperties.mimeType': 'PNG',
-      'thumbnailProperties.thumbnailSize': 'LARGE'
-    });
+  var model = imageModel_(meeting, items);
+  // ขอผืนผ้าใบสูงตามเนื้อหา ถ้า Slides ไม่ยอมกำหนดขนาด จะได้ 16:9 ซึ่งเลย์เอาต์มีโหมดรองรับอยู่แล้ว
+  var wantH = Math.min(Math.max(layout_(model, CANVAS_W, 9999, 1).height, 420), CANVAS_MAX_H);
+  var pres = retry_('สร้างสไลด์ชั่วคราว', function () {
+    var title = 'MOM-temp-' + Date.now();
+    try {
+      return Slides.Presentations.create({
+        title: title,
+        pageSize: { width: { magnitude: CANVAS_W, unit: 'PT' }, height: { magnitude: wantH, unit: 'PT' } }
+      });
+    } catch (e) {
+      // บางครั้ง API ไม่รับขนาดที่กำหนดเอง ใช้ขนาดมาตรฐานแทนได้ เลย์เอาต์รองรับ 16:9 อยู่แล้ว
+      return Slides.Presentations.create({ title: title });
+    }
   });
+  var presId = pres.presentationId;
 
-  // ชื่อไฟล์มีเวลาออกรูปต่อท้าย และไม่ลบฉบับก่อน — รูปคือหลักฐานของมติ
-  // ถ้ามีการแก้แล้วออกรูปใหม่ ฉบับเดิมที่ประธานรับรองไปแล้วต้องยังเปิดดูได้
-  var fileName = String(meeting.meeting_id || 'MOM') + '_' +
-                 Utilities.formatDate(new Date(), tz_(), 'yyyyMMdd-HHmm') + '.png';
-  var blob = retry_('ดาวน์โหลดรูป', function () {
-    return UrlFetchApp.fetch(thumb.contentUrl).getBlob();
-  }).setName(fileName);
-
-  var folder = imageFolder_();
-  var file = folder.createFile(blob);
-  var out = {
-    url: file.getUrl(),
-    name: fileName,
-    folder: folder.getName(),
-    // ส่งตัวรูปกลับไปด้วยเพื่อแสดงในหน้าเว็บทันที
-    // ลิงก์ของ Drive เป็นหน้าเว็บ ไม่ใช่ไฟล์ภาพ จึงเอาไปใส่ <img src> ตรง ๆ ไม่ได้
-    base64: Utilities.base64Encode(blob.getBytes())
-  };
-
-  // เก็บกวาดสไลด์ชั่วคราว — ถ้าลบไม่สำเร็จก็ไม่ควรทำให้รูปที่สร้างเสร็จแล้วสูญไป
   try {
-    DriveApp.getFileById(presId).setTrashed(true);
-  } catch (e) {
-    Logger.log('ลบสไลด์ชั่วคราวไม่สำเร็จ (%s): %s', presId, e.message);
-  }
+    var cv = canvasFor_(pres);
+    drawSlide_(cv, model, toPt_(pres.pageSize.width), toPt_(pres.pageSize.height));
+    Slides.Presentations.batchUpdate({ requests: cv.reqs }, presId);
 
-  return out;
+    var thumb = retry_('แปลงสไลด์เป็นรูป', function () {
+      return Slides.Presentations.Pages.getThumbnail(presId, cv.pageId, {
+        'thumbnailProperties.mimeType': 'PNG',
+        'thumbnailProperties.thumbnailSize': 'LARGE'
+      });
+    });
+
+    // ชื่อไฟล์มีเวลาต่อท้าย และไม่ลบฉบับก่อน — ถ้าแก้แล้วออกรูปใหม่ ฉบับเดิมต้องยังเปิดดูได้
+    var fileName = String(meeting.meeting_id || 'MOM') + '_' +
+                   Utilities.formatDate(new Date(), tz_(), 'yyyyMMdd-HHmm') + '.png';
+    var blob = retry_('ดาวน์โหลดรูป', function () {
+      return UrlFetchApp.fetch(thumb.contentUrl).getBlob();
+    }).setName(fileName);
+
+    var file = imageFolder_().createFile(blob);
+    return {
+      url: file.getUrl(),
+      name: fileName,
+      // ส่งตัวรูปกลับไปแสดงในหน้าเว็บทันที ลิงก์ของ Drive เป็นหน้าเว็บ เอาไปใส่ <img src> ตรง ๆ ไม่ได้
+      base64: Utilities.base64Encode(blob.getBytes())
+    };
+  } finally {
+    // เก็บกวาดสไลด์ชั่วคราวทั้งตอนสำเร็จและตอนพัง — ลบไม่ได้ก็ไม่ควรทำให้รูปที่ได้แล้วสูญไป
+    try {
+      DriveApp.getFileById(presId).setTrashed(true);
+    } catch (e) {
+      Logger.log('ลบสไลด์ชั่วคราวไม่สำเร็จ (%s): %s', presId, e.message);
+    }
+  }
+}
+
+function toPt_(dim) {
+  if (!dim) return 0;
+  return dim.unit === 'PT' ? dim.magnitude : (dim.magnitude || 0) / EMU_PER_PT;
 }
 
 /**
- * สร้างสไลด์เปล่า พยายามให้ได้ขนาดแนวตั้งก่อน
- * ถ้า API ไม่ยอมกำหนดขนาด จะได้สไลด์ 16:9 ปกติ ซึ่งเลย์เอาต์รองรับอยู่แล้ว
+ * เตรียม "ผืนผ้าใบ" ที่เก็บคำสั่งวาดไว้ส่งทีเดียว
+ * สไลด์ใหม่จาก API มักมีกล่อง placeholder ติดมา ต้องลบก่อน ไม่งั้นจะโผล่เป็นกรอบว่างในรูป
  */
-function createPresentation_(title, widthPt, heightPt) {
-  try {
-    var res = Slides.Presentations.create({
-      title: title,
-      pageSize: {
-        width: { magnitude: widthPt, unit: 'PT' },
-        height: { magnitude: heightPt, unit: 'PT' }
-      }
+function canvasFor_(pres) {
+  var slide = (pres.slides || [])[0];
+  var cv = { pageId: slide ? slide.objectId : 'mom_page', reqs: [], n: 0 };
+  if (!slide) {
+    cv.reqs.push({ createSlide: { objectId: cv.pageId, slideLayoutReference: { predefinedLayout: 'BLANK' } } });
+  } else {
+    (slide.pageElements || []).forEach(function (el) {
+      cv.reqs.push({ deleteObject: { objectId: el.objectId } });
     });
-    if (res && res.presentationId) return res.presentationId;
-  } catch (e) {
-    Logger.log('สร้างสไลด์แนวตั้งไม่สำเร็จ ใช้ขนาดมาตรฐานแทน: %s', e.message);
   }
-  return SlidesApp.create(title).getId();
+  cv.reqs.push({
+    updatePageProperties: {
+      objectId: cv.pageId,
+      pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: rgb_(C.white) } } } },
+      fields: 'pageBackgroundFill.solidFill.color'
+    }
+  });
+  return cv;
 }
 
 /** โฟลเดอร์เก็บรูป: ใช้ค่าใน config ถ้ามี ถ้าไม่มีก็สร้าง "MOM images" แล้วจำ id ไว้ */
@@ -126,7 +129,7 @@ function imageFolder_() {
   if (id) return DriveApp.getFolderById(id);
   var it = DriveApp.getFoldersByName('MOM images');
   var folder = it.hasNext() ? it.next() : DriveApp.createFolder('MOM images');
-  props_().setProperty('IMAGE_FOLDER_ID', folder.getId());
+  setCfg_('IMAGE_FOLDER_ID', folder.getId());
   return folder;
 }
 
@@ -192,15 +195,6 @@ function revisedAt_(closedAt, now) {
   var c = toDate_(closedAt);
   if (!c || now.getTime() - c.getTime() < 5 * 60 * 1000) return '';
   return fmtDateTime_(now);
-}
-
-function imageFooter_(meeting) {
-  var parts = [String(meeting.meeting_id || '')];
-  if (String(meeting.note_taker || '').trim()) parts.push('ผู้จดบันทึก: ' + meeting.note_taker);
-  if (toDate_(meeting.next_meeting_at)) {
-    parts.push('ประชุมครั้งหน้า ' + fmtDateTime_(meeting.next_meeting_at));
-  }
-  return parts.join('  ·  ');
 }
 
 /* ================================================================ วาดรูปลงสไลด์ */
@@ -377,120 +371,165 @@ function section_(plan, y, x, w, heading, lines) {
 
 /* ------------------------------------------------------------------- วาดตามแผน */
 
-function drawPlan_(slide, m, plan, H) {
+function drawPlan_(cv, m, plan) {
   var W = plan.W, M = plan.M, f = plan.f, s = plan.s;
 
   plan.parts.forEach(function (p) {
     if (p.t === 'bar') {
-      rect_(slide, 0, p.y, W, p.h, C.blue);
+      rect_(cv, 0, p.y, W, p.h, C.blue);
 
     } else if (p.t === 'title') {
-      text_(slide, m.title, p.x, p.y, p.w, p.h, f.title, true, C.navy);
+      text_(cv, m.title, p.x, p.y, p.w, p.h, f.title, true, C.navy);
 
     } else if (p.t === 'text') {
-      text_(slide, p.text, p.x, p.y, p.w, p.h, p.size, false, p.color);
+      text_(cv, p.text, p.x, p.y, p.w, p.h, p.size, false, p.color);
 
     } else if (p.t === 'vline') {
-      rect_(slide, p.x, p.y, 1, p.h, C.line);
+      rect_(cv, p.x, p.y, 1, p.h, C.line);
 
     } else if (p.t === 'roles') {
-      rect_(slide, 0, p.y - 6 * s, W, 1, C.line);
-      rect_(slide, 0, p.y + p.h, W, 1, C.line);
+      rect_(cv, 0, p.y - 6 * s, W, 1, C.line);
+      rect_(cv, 0, p.y + p.h, W, 1, C.line);
       var roles = [['ประธาน', m.chair], ['ผู้จดบันทึก', m.note_taker],
                    ['ผู้เข้าร่วม', m.attendees.length + ' คน']];
       var cw = plan.inner / 3;
       roles.forEach(function (r, i) {
         var x = M + cw * i;
-        text_(slide, r[0], x, p.y + 2 * s, cw - 10 * s, f.roleK * 1.6, f.roleK, false, C.mute);
-        text_(slide, r[1], x, p.y + 2 * s + f.roleK * 1.5, cw - 10 * s, f.roleV * 1.7, f.roleV, true, C.ink);
-        if (i > 0) rect_(slide, x - 10 * s, p.y + 2 * s, 1, p.h - 6 * s, C.line);
+        text_(cv, r[0], x, p.y + 2 * s, cw - 10 * s, f.roleK * 1.6, f.roleK, false, C.mute);
+        text_(cv, r[1], x, p.y + 2 * s + f.roleK * 1.5, cw - 10 * s, f.roleV * 1.7, f.roleV, true, C.ink);
+        if (i > 0) rect_(cv, x - 10 * s, p.y + 2 * s, 1, p.h - 6 * s, C.line);
       });
 
     } else if (p.t === 'head') {
       // เส้นคั่นวางไว้ที่ขอบล่างของกล่อง จึงไม่ทับตัวอักษรที่อยู่ด้านบนของกล่อง
-      text_(slide, p.text, p.x, p.y, p.w, f.head * 1.5, f.head, true, C.blue);
-      rect_(slide, p.x, p.y + p.h - 1.5 * s, p.w, 1.5 * s, '#d0e6fb');
+      text_(cv, p.text, p.x, p.y, p.w, f.head * 1.5, f.head, true, C.blue);
+      rect_(cv, p.x, p.y + p.h - 1.5 * s, p.w, 1.5 * s, '#d0e6fb');
 
     } else if (p.t === 'thead') {
       var col = p.col;
-      rect_(slide, p.x, p.y, p.w, p.h, C.blue);
+      rect_(cv, p.x, p.y, p.w, p.h, C.blue);
       var hx = p.x;
       [['#', col.n], ['ทำอะไร', col.task], ['ใคร', col.who], ['ครบกำหนด', col.due]]
         .forEach(function (c) {
-          text_(slide, c[0], hx + 5 * s, p.y + 3 * s, c[1] - 7 * s, p.h - 4 * s, f.th, true, C.white);
+          text_(cv, c[0], hx + 5 * s, p.y + 3 * s, c[1] - 7 * s, p.h - 4 * s, f.th, true, C.white);
           hx += c[1];
         });
 
     } else if (p.t === 'row') {
       var it = p.item, cl = p.col;
-      if (p.i % 2 === 1) rect_(slide, p.x, p.y, p.w, p.h, C.tint);
-      rect_(slide, p.x, p.y + p.h - 1, p.w, 1, C.line);
+      if (p.i % 2 === 1) rect_(cv, p.x, p.y, p.w, p.h, C.tint);
+      rect_(cv, p.x, p.y + p.h - 1, p.w, 1, C.line);
 
       var x = p.x;
-      text_(slide, String(p.i + 1), x + 5 * s, p.y + 6 * s, cl.n - 6 * s, f.td * 1.5, f.th, false, C.mute);
+      text_(cv, String(p.i + 1), x + 5 * s, p.y + 6 * s, cl.n - 6 * s, f.td * 1.5, f.th, false, C.mute);
       x += cl.n;
 
       var taskH = lineCount_(it.task, f.td, cl.task - 12 * s) * f.td * 1.4;
-      text_(slide, it.task, x + 5 * s, p.y + 5 * s, cl.task - 12 * s, taskH, f.td, true, C.ink);
+      text_(cv, it.task, x + 5 * s, p.y + 5 * s, cl.task - 12 * s, taskH, f.td, true, C.ink);
       if (it.need) {
-        text_(slide, 'ต้องใช้: ' + it.need, x + 5 * s, p.y + 5 * s + taskH,
+        text_(cv, 'ต้องใช้: ' + it.need, x + 5 * s, p.y + 5 * s + taskH,
               cl.task - 12 * s, p.h - taskH - 8 * s, f.need, false, C.gray);
       }
       x += cl.task;
 
-      text_(slide, it.owner, x + 5 * s, p.y + 5 * s, cl.who - 7 * s, f.td * 1.7, f.td, true, C.ink);
+      text_(cv, it.owner, x + 5 * s, p.y + 5 * s, cl.who - 7 * s, f.td * 1.7, f.td, true, C.ink);
       x += cl.who;
-      text_(slide, it.due, x + 5 * s, p.y + 5 * s, cl.due - 7 * s, f.td * 1.7, f.td, true, C.red);
+      text_(cv, it.due, x + 5 * s, p.y + 5 * s, cl.due - 7 * s, f.td * 1.7, f.td, true, C.red);
 
     } else if (p.t === 'foot') {
-      rect_(slide, 0, p.y, W, p.h, C.band);
+      rect_(cv, 0, p.y, W, p.h, C.band);
       var left = m.next_meeting ? 'ประชุมครั้งถัดไป  ' + m.next_meeting : '';
-      text_(slide, left, M, p.y + 6 * s, plan.inner * 0.45, p.h, f.foot, true, C.navy);
+      text_(cv, left, M, p.y + 6 * s, plan.inner * 0.45, p.h, f.foot, true, C.navy);
       var stamp = [m.meeting_id];
       if (m.closed_at) stamp.push('ปิดประชุม ' + m.closed_at);
       if (m.revised_at) stamp.push('ฉบับแก้ไข ' + m.revised_at);
-      text_(slide, stamp.join('  ·  '), M + plan.inner * 0.45, p.y + 6 * s, plan.inner * 0.55, p.h,
-            f.foot, false, C.gray, SlidesApp.ParagraphAlignment.END);
+      text_(cv, stamp.join('  ·  '), M + plan.inner * 0.45, p.y + 6 * s, plan.inner * 0.55, p.h,
+            f.foot, false, C.gray, 'END');
     }
   });
 }
 
-function rect_(slide, l, t, w, h, color) {
-  var shape = slide.insertShape(SlidesApp.ShapeType.RECTANGLE, l, t, Math.max(w, 1), Math.max(h, 1));
-  shape.getFill().setSolidFill(color);
-  shape.getBorder().setTransparent();
-  return shape;
+/* ------------------------------------------------ คำสั่งวาดพื้นฐาน (Slides API) */
+
+function rgb_(hex) {
+  var h = String(hex).replace('#', '');
+  return {
+    red: parseInt(h.slice(0, 2), 16) / 255,
+    green: parseInt(h.slice(2, 4), 16) / 255,
+    blue: parseInt(h.slice(4, 6), 16) / 255
+  };
 }
 
-function text_(slide, str, l, t, w, h, size, bold, color, align) {
-  var box = slide.insertTextBox(String(str === '' || str === undefined ? ' ' : str),
-                                l, t, Math.max(w, 10), Math.max(h, size * 1.3));
-  var range = box.getText();
-  range.getTextStyle()
-    .setFontSize(size)
-    .setForegroundColor(color)
-    .setBold(!!bold)
-    .setFontFamily('Sarabun');
-  range.getParagraphs().forEach(function (para) {
-    var ps = para.getRange().getParagraphStyle();
-    ps.setLineSpacing(100).setSpaceAbove(0).setSpaceBelow(0);
-    if (align) ps.setParagraphAlignment(align);
+function shape_(cv, type, l, t, w, h) {
+  var id = 'mom_' + (++cv.n);
+  cv.reqs.push({
+    createShape: {
+      objectId: id,
+      shapeType: type,
+      elementProperties: {
+        pageObjectId: cv.pageId,
+        size: { width: { magnitude: w, unit: 'PT' }, height: { magnitude: h, unit: 'PT' } },
+        transform: { scaleX: 1, scaleY: 1, translateX: l, translateY: t, unit: 'PT' }
+      }
+    }
   });
-  return box;
+  return id;
+}
+
+function rect_(cv, l, t, w, h, color) {
+  var id = shape_(cv, 'RECTANGLE', l, t, Math.max(w, 1), Math.max(h, 1));
+  cv.reqs.push({
+    updateShapeProperties: {
+      objectId: id,
+      shapeProperties: {
+        shapeBackgroundFill: { solidFill: { color: { rgbColor: rgb_(color) } } },
+        outline: { propertyState: 'NOT_RENDERED' }
+      },
+      fields: 'shapeBackgroundFill.solidFill.color,outline.propertyState'
+    }
+  });
+}
+
+/** กล่องข้อความ — align: 'START' | 'CENTER' | 'END' · ข้อความว่างไม่ต้องวาด */
+function text_(cv, str, l, t, w, h, size, bold, color, align) {
+  var s = String(str === undefined || str === null ? '' : str);
+  if (!s.trim()) return;
+  var id = shape_(cv, 'TEXT_BOX', l, t, Math.max(w, 10), Math.max(h, size * 1.3));
+  cv.reqs.push(
+    { insertText: { objectId: id, text: s, insertionIndex: 0 } },
+    {
+      updateTextStyle: {
+        objectId: id,
+        textRange: { type: 'ALL' },
+        style: {
+          fontFamily: 'Sarabun',
+          fontSize: { magnitude: size, unit: 'PT' },
+          bold: !!bold,
+          foregroundColor: { opaqueColor: { rgbColor: rgb_(color) } }
+        },
+        fields: 'fontFamily,fontSize,bold,foregroundColor'
+      }
+    },
+    {
+      updateParagraphStyle: {
+        objectId: id,
+        textRange: { type: 'ALL' },
+        style: {
+          lineSpacing: 100,
+          spaceAbove: { magnitude: 0, unit: 'PT' },
+          spaceBelow: { magnitude: 0, unit: 'PT' },
+          alignment: align || 'START'
+        },
+        fields: 'lineSpacing,spaceAbove,spaceBelow,alignment'
+      }
+    });
 }
 
 /**
- * วาดทั้งหน้า — ปรับตามขนาดผืนผ้าใบที่ได้จริง
+ * วางเลย์เอาต์ให้พอดีผืนผ้าใบที่ได้จริง แล้วแปลงเป็นคำสั่งวาดใน cv
  * ถ้าเนื้อหาสูงเกินหน้า จะย่อสเกลก่อน แล้วค่อยตัดจำนวนงานเป็นทางเลือกสุดท้าย
  */
-function drawSlide_(pres, meeting, items) {
-  var slide = pres.getSlides()[0];
-  slide.getPageElements().forEach(function (el) { el.remove(); });
-  slide.getBackground().setSolidFill(C.white);
-
-  var W = pres.getPageWidth();
-  var H = pres.getPageHeight();
-  var model = imageModel_(meeting, items);
+function drawSlide_(cv, model, W, H) {
   var plan = layout_(model, W, H, 1);
 
   if (plan.height > H) {
@@ -506,46 +545,6 @@ function drawSlide_(pres, meeting, items) {
     }
   }
 
-  drawPlan_(slide, model, plan, H);
+  drawPlan_(cv, model, plan);
   return plan;
 }
-
-/** ข้อมูลสำหรับโหมดเทมเพลต ({{...}} ในไฟล์สไลด์ของผู้ใช้) */
-function imagePayload_(meeting, items) {
-  var sorted = sortItems_(items);
-  var lim = limitItems_(sorted);
-  var lines = lim.shown.map(function (it, i) {
-    var s = (i + 1) + '.  ' + String(it.task || '').trim() +
-            '\n      ใคร: ' + String(it.owner || '-').trim() + '  ·  ครบ: ' + fmtDate_(it.due_date);
-    if (String(it.note || '').trim()) s += '  ·  ต้องใช้: ' + String(it.note).trim();
-    return s;
-  });
-  if (lim.rest) lines.push('และอีก ' + lim.rest + ' รายการ — ดูรายละเอียดในชีต');
-  if (!lines.length) lines.push('ไม่มีงานที่ต้องติดตามจากการประชุมนี้');
-
-  return {
-    title: String(meeting.title || '').trim(),
-    headline: meetingHeadline_(meeting),
-    count: 'สิ่งที่ต้องทำ (' + sorted.length + ' รายการ)',
-    attendees: splitNames_(meeting.attendees).join(', '),
-    agenda: splitLines_(meeting.agenda).map(function (a, i) { return (i + 1) + '. ' + a; }).join('\n'),
-    decisions: splitLines_(meeting.decisions).map(function (d) { return '• ' + d; }).join('\n'),
-    issues: splitLines_(meeting.open_issues).map(function (o) { return '• ' + o; }).join('\n'),
-    items: lines.join('\n'),
-    footer: imageFooter_(meeting)
-  };
-}
-
-function fillTemplate_(pres, meeting, items) {
-  var p = imagePayload_(meeting, items);
-  pres.replaceAllText('{{TITLE}}', p.title);
-  pres.replaceAllText('{{HEADLINE}}', p.headline);
-  pres.replaceAllText('{{COUNT}}', p.count);
-  pres.replaceAllText('{{ATTENDEES}}', p.attendees);
-  pres.replaceAllText('{{AGENDA}}', p.agenda);
-  pres.replaceAllText('{{DECISIONS}}', p.decisions);
-  pres.replaceAllText('{{ISSUES}}', p.issues);
-  pres.replaceAllText('{{ITEMS}}', p.items);
-  pres.replaceAllText('{{FOOTER}}', p.footer);
-}
-

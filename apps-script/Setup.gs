@@ -52,7 +52,7 @@ function setupSheets() {
   });
 
   invalidateTable_(); // หัวตาราง/ชีตเพิ่งเปลี่ยน ล้างของที่อ่านค้างไว้ทั้งหมด
-  props_().setProperty('SPREADSHEET_ID', ss.getId()); // ให้ Web App หาชีตนี้เจอ
+  setCfg_('SPREADSHEET_ID', ss.getId()); // ให้ Web App หาชีตนี้เจอ
 
   if (created.indexOf(SHEET.PEOPLE) !== -1) seedPeople_();
 
@@ -85,13 +85,19 @@ function setupSheets() {
     msg.push('แก้หัวตารางให้ตรงตามรายการข้างบนก่อน แล้วสั่งเมนูนี้อีกครั้ง');
   }
   msg.push('');
-  msg.push('ขั้นถัดไป: กรอกชื่อและอีเมลทีมในชีต people แล้วสั่ง MOM → เพิ่มการประชุมใหม่');
-  ui_().alert('ตั้งค่าเริ่มต้น', msg.join('\n'), ui_().ButtonSet.OK);
+  msg.push('ขั้นถัดไป: กรอกชื่อทีม (ชื่อ นามสกุล) และแผนกในชีต people แล้วเปิดลิงก์ Web App');
+  // รันจากเมนูในชีตจะเห็นกล่องข้อความ ถ้ารันจาก editor ไม่มีหน้าจอให้แสดง จึงเขียนลง log แทน
+  try {
+    var ui = SpreadsheetApp.getUi();
+    ui.alert('ตั้งค่าเริ่มต้น', msg.join('\n'), ui.ButtonSet.OK);
+  } catch (e) {
+    Logger.log(msg.join('\n'));
+  }
 }
 
 /**
  * ใส่คำอธิบายไว้ที่หัวตาราง (เอาเมาส์ชี้แล้วเห็น) สำหรับคนที่เผลอมากรอกในชีตตรง ๆ
- * ปกติควรกรอกผ่านเมนู MOM → 📝 จดประชุม แทน
+ * ปกติควรกรอกผ่านลิงก์ Web App แทน
  */
 var HEADER_NOTES = {};
 HEADER_NOTES[SHEET.MEETINGS] = {
@@ -103,15 +109,15 @@ HEADER_NOTES[SHEET.MEETINGS] = {
   location: 'ห้องประชุม หรือลิงก์ออนไลน์',
   chair: 'ประธานที่ประชุม',
   note_taker: 'จำเป็น — คนจดบันทึก',
-  attendees: 'จำเป็น — ชื่อผู้เข้าร่วม คั่นด้วย , ชื่อต้องตรงกับชีต people ถึงจะได้รับอีเมล',
+  attendees: 'จำเป็น — ชื่อผู้เข้าร่วม คั่นด้วย , ชื่อต้องตรงกับชีต people',
   absentees: 'คนที่ไม่ได้เข้าประชุมแต่ต้องได้รับสรุป',
   decisions: 'มติที่ประชุม บรรทัดละ 1 ข้อ (ขึ้นบรรทัดใหม่ด้วย Alt+Enter)',
   open_issues: 'ประเด็นค้างที่ยังไม่มีเจ้าภาพ บรรทัดละ 1 ข้อ',
   next_meeting_at: 'วันเวลาประชุมครั้งถัดไป',
   agenda: 'วาระการประชุม บรรทัดละ 1 วาระ',
   updated_at: 'เวลาที่บันทึกล่าสุด ระบบเขียนให้เอง ใช้กันสองแท็บบันทึกทับกัน ห้ามแก้',
-  status: 'draft = ยังไม่ส่ง / sent = ส่งอีเมลแล้ว ระบบเขียนให้เอง',
-  sent_at: 'เวลาที่ส่งอีเมลสำเร็จ ระบบเขียนให้เอง ล้างช่องนี้ถ้าต้องการส่งซ้ำ',
+  status: 'draft = ยังไม่ปิด / sent = ปิดประชุมแล้ว ระบบเขียนให้เอง',
+  sent_at: 'เวลาที่ปิดประชุมครั้งแรก ระบบเขียนให้เอง ใช้ประทับในรูปสรุป',
   image_url: 'ลิงก์รูปสรุปล่าสุด ระบบเขียนให้เอง'
 };
 HEADER_NOTES[SHEET.ITEMS] = {
@@ -126,7 +132,7 @@ HEADER_NOTES[SHEET.ITEMS] = {
 };
 HEADER_NOTES[SHEET.PEOPLE] = {
   name: 'ชื่อที่จะโผล่ใน dropdown ของฟอร์มและชีตงาน',
-  email: 'อีเมลสำหรับรับสรุปการประชุม ถ้าเว้นว่างคนนี้จะไม่ได้รับเมล',
+  email: 'ไม่บังคับ — ใช้เฉพาะเมื่อเปิด Web App ให้คนนี้ใช้งานเอง',
   department: 'แผนก (ไม่บังคับ)',
   active: 'yes = ยังอยู่ในทีม / no = ซ่อนจาก dropdown โดยไม่ต้องลบประวัติ'
 };
@@ -231,7 +237,7 @@ function fmtCol_(sheet, header, format, rows) {
   sheet.getRange(2, colIndex_(sheet.getName(), header), rows, 1).setNumberFormat(format);
 }
 
-/** ระบายสีให้เห็นงานเลยกำหนดและงานที่เสร็จแล้ว โดยไม่ต้องเปิดอีเมล */
+/** ระบายสีให้เห็นงานเลยกำหนดและงานที่เสร็จแล้ว */
 function applyConditionalFormats_() {
   var sh = sheet_(SHEET.ITEMS);
   var range = sh.getRange(2, 1, LAST_ROW - 1, HEADERS[SHEET.ITEMS].length);
@@ -262,22 +268,4 @@ function columnLetter_(index) {
     index = Math.floor((index - m) / 26);
   }
   return s;
-}
-
-/** สร้างแถวประชุมใหม่พร้อมรหัสถัดไป แล้วพาเคอร์เซอร์ไปที่แถวนั้น */
-function addMeeting() {
-  var sh = sheet_(SHEET.MEETINGS);
-  var id = nextMeetingId_();
-  var row = sh.getLastRow() + 1;
-
-  sh.getRange(row, colIndex_(SHEET.MEETINGS, 'meeting_id')).setValue(id);
-  sh.getRange(row, colIndex_(SHEET.MEETINGS, 'date')).setValue(new Date());
-  sh.getRange(row, colIndex_(SHEET.MEETINGS, 'status')).setValue(STATUS.DRAFT);
-
-  sh.activate();
-  sh.setActiveRange(sh.getRange(row, colIndex_(SHEET.MEETINGS, 'title')));
-  ui_().alert('สร้างการประชุมใหม่',
-    'รหัส: ' + id + '\n\nกรอกชื่อการประชุมและรายละเอียดในแถวที่ ' + row +
-    ' แล้วบันทึก action items ในชีต action_items โดยเลือก meeting_id = ' + id,
-    ui_().ButtonSet.OK);
 }
