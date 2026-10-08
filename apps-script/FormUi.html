@@ -3,181 +3,308 @@
 <head>
 <meta charset="utf-8">
 <base target="_top">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
 <style>
-  :root { --line:#dee2e6; --muted:#868e96; --blue:#1971c2; --bg:#f8f9fa; }
+  /*
+   * เลย์เอาต์: ซ้าย = ข้อมูลที่กรอกตอนเริ่มประชุม (ชื่อเรื่อง เวลา บทบาท ผู้เข้าร่วม วาระ)
+   *           กลาง = สิ่งที่จดระหว่างประชุม (งาน ใคร เสร็จเมื่อไหร่ มติ ประเด็นค้าง)
+   * ช่องกรอกสูงอย่างน้อย 42px และตัวอักษร 16px — แตะด้วยนิ้ว/เขียนด้วย Apple Pencil ได้สะดวก
+   * และ iPad จะไม่ซูมหน้าเองตอนแตะช่อง (Safari ซูมเมื่อตัวอักษรเล็กกว่า 16px)
+   */
+  :root {
+    --bg:#f3f5f9; --card:#fff; --ink:#1f2933; --sub:#52606d; --muted:#8a96a3;
+    --line:#e3e8ef; --line2:#cfd7e2;
+    --blue:#1971c2; --blue-d:#145da0; --blue-50:#eef6ff; --blue-100:#d0e6fb;
+    --red:#c92a2a; --red-50:#fff1f1; --amber:#a35200; --amber-50:#fff4e0;
+    --green:#2b8a3e; --green-50:#ebfbee;
+    --r:14px; --shadow:0 1px 2px rgba(16,24,40,.04), 0 2px 6px rgba(16,24,40,.05);
+  }
   * { box-sizing:border-box; }
-  body { margin:0; padding:0 0 64px; font-family:'Sarabun',Arial,sans-serif; font-size:14px; color:#212529; background:var(--bg); }
-  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:12px; }
-  h2 { font-size:14px; margin:0 0 10px; color:var(--blue); }
-  h2 small { color:var(--muted); font-weight:normal; margin-left:6px; }
-  label { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
-  input, select, textarea { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:5px;
-    font-family:inherit; font-size:14px; background:#fff; }
-  input:focus, select:focus, textarea:focus { outline:2px solid #a5d8ff; border-color:var(--blue); }
-  textarea { resize:vertical; min-height:60px; }
-  .grid { display:grid; gap:10px; }
-  .g3 { grid-template-columns:2fr 1fr 1fr; }
-  .g4 { grid-template-columns:1fr 1fr 1fr 1fr; }
-  .people { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px; }
-  .dept { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:8px; background:#fff; }
-  .dept summary { cursor:pointer; font-size:13px; display:flex; align-items:center; gap:8px; }
-  .dept summary .muted { color:var(--muted); font-weight:normal; }
-  .dept .pick { margin-left:auto; font-size:12px; color:var(--muted); }
-  .dept .pick.has { color:var(--blue); font-weight:bold; }
-  .alldept { font-size:12px; color:var(--blue); cursor:pointer; text-decoration:underline; margin-left:4px; }
-  .addbox { border:1px dashed var(--blue); border-radius:8px; padding:12px; margin-top:8px; background:#f8fbff; }
-  .chip { border:1px solid var(--line); border-radius:16px; padding:5px 12px; cursor:pointer; background:#fff; user-select:none; }
-  .chip.on { background:#e7f5ff; border-color:var(--blue); color:var(--blue); font-weight:bold; }
-  table { width:100%; border-collapse:collapse; }
-  th { text-align:left; font-size:12px; color:var(--muted); font-weight:normal; padding:0 4px 4px; }
-  td { padding:3px 4px; vertical-align:top; }
-  td.n { width:26px; color:var(--muted); text-align:right; padding-top:11px; font-size:12px; }
-  td.x { width:30px; }
-  #rows .note { margin-top:4px; font-size:12px; color:#5c6670; background:#fbfbfc; }
-  .del { border:0; background:none; color:#c92a2a; cursor:pointer; font-size:16px; padding:6px 4px; }
-  button { font-family:inherit; font-size:14px; }
-  .add { border:1px dashed var(--line); background:#fff; border-radius:6px; padding:8px 14px; cursor:pointer; color:var(--blue); margin-top:8px; }
-  .bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line);
-    padding:10px 16px; display:flex; align-items:center; gap:10px; }
-  .bar .sp { flex:1; font-size:12px; color:var(--muted); }
-  .btn { padding:9px 16px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
-  .btn.primary { background:var(--blue); color:#fff; border-color:var(--blue); font-weight:bold; }
+  html, body { margin:0; }
+  body { font-family:'Sarabun', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size:15px;
+    line-height:1.45; color:var(--ink); background:var(--bg); -webkit-text-size-adjust:100%; }
+  button { font-family:inherit; }
+  [hidden] { display:none !important; }
+
+  /* ---------- แถบบน ---------- */
+  .top { position:sticky; top:0; z-index:20; background:rgba(255,255,255,.94);
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .top-in { max-width:1440px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; gap:12px; }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
+  .logo { width:38px; height:38px; border-radius:10px; background:var(--blue); color:#fff; flex:none;
+    display:grid; place-items:center; font-weight:700; font-size:18px; }
+  .brand h1 { margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:8px; }
+  .pill { background:var(--blue-50); color:var(--blue); border-radius:999px; padding:1px 10px;
+    font-size:12.5px; font-weight:600; }
+  .pill:empty { display:none; }
+  .meta { font-size:12.5px; color:var(--muted); display:flex; flex-wrap:wrap; gap:4px 10px; }
+  .meta span:empty { display:none; }
+  .btn { min-height:44px; padding:0 18px; border-radius:11px; border:1px solid var(--line2); background:#fff;
+    color:var(--ink); font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap;
+    transition:background .15s, border-color .15s; }
+  .btn:hover { background:#f6f8fb; }
+  .btn.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .btn.primary:hover { background:var(--blue-d); }
   .btn:disabled { opacity:.5; cursor:not-allowed; }
-  .msg { margin:12px; padding:10px 14px; border-radius:6px; font-size:13px; white-space:pre-wrap; display:none; }
-  .msg.err { background:#fff5f5; border:1px solid #ffc9c9; color:#c92a2a; }
-  .msg.ok  { background:#ebfbee; border:1px solid #b2f2bb; color:#2b8a3e; }
-  .hint { font-size:12px; color:var(--muted); margin-top:6px; }
-  .confirm { display:none; margin:12px; padding:14px 16px; border:1px solid #ffe066;
-    background:#fff9db; border-radius:8px; font-size:13px; line-height:1.7; }
-  .confirm b { color:#212529; }
-  .build { margin-left:10px; font-size:11px; color:var(--muted); white-space:nowrap; }
-  .result { margin:12px; padding:14px 16px; border:1px solid #b2f2bb; background:#ebfbee; border-radius:8px; display:none; }
-  .result h3 { margin:0 0 8px; font-size:14px; color:#2b8a3e; }
-  .result .row { margin:8px 0; }
-  .shot { display:block; width:100%; max-width:640px; border:1px solid var(--line);
-    border-radius:6px; background:#fff; }
-  .link { display:inline-block; background:var(--blue); color:#fff; padding:9px 16px; border-radius:6px;
-    text-decoration:none; font-weight:bold; }
-  @media (max-width: 720px) {
-    .g3, .g4 { grid-template-columns:1fr 1fr; }
-    table, thead, tbody, tr, td, th { display:block; }
-    thead { display:none; }
-    #rows tr { border:1px solid var(--line); border-radius:6px; padding:8px; margin-bottom:10px; position:relative; }
-    td.n { position:absolute; right:34px; top:6px; padding:0; }
-    td.x { position:absolute; right:6px; top:2px; }
-    td { padding:3px 0; }
-    .bar { flex-wrap:wrap; }
-    .bar .sp { flex-basis:100%; margin-bottom:6px; }
+
+  /* ---------- สองคอลัมน์ ---------- */
+  .wrap { max-width:1440px; margin:0 auto; padding:20px; display:grid;
+    grid-template-columns:360px minmax(0,1fr); gap:20px; align-items:start; }
+  .side { position:sticky; top:84px; max-height:calc(100vh - 104px); overflow:auto;
+    display:flex; flex-direction:column; gap:16px; padding:0 2px 4px; scrollbar-width:thin; }
+  .main { display:flex; flex-direction:column; gap:16px; min-width:0; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r);
+    box-shadow:var(--shadow); padding:18px; }
+  .card h2 { margin:0 0 14px; font-size:15px; font-weight:700; color:var(--ink);
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .card h2 small { font-size:12.5px; font-weight:500; color:var(--muted); }
+  .ico { width:26px; height:26px; border-radius:8px; background:var(--blue-50); color:var(--blue);
+    display:inline-grid; place-items:center; font-size:14px; flex:none; }
+
+  label { display:block; font-size:13px; font-weight:600; color:var(--sub); margin:0 0 5px; }
+  label .opt { font-weight:400; color:var(--muted); }
+  .f { margin-bottom:14px; }
+  .f:last-child { margin-bottom:0; }
+  .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  input, select, textarea { width:100%; min-width:0; min-height:44px; padding:9px 12px; border:1px solid var(--line2);
+    border-radius:10px; font:inherit; font-size:16px; color:var(--ink); background:#fff;
+    transition:border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--blue);
+    box-shadow:0 0 0 3px var(--blue-100); }
+  textarea { resize:vertical; min-height:96px; line-height:1.55; }
+  #title { font-size:18px; font-weight:600; }
+  .hint { font-size:12.5px; color:var(--muted); margin-top:10px; }
+  .warn { color:var(--red); }
+
+  /* ---------- ผู้เข้าร่วม ---------- */
+  .dept { border:1px solid var(--line); border-radius:11px; padding:10px 12px; margin-bottom:8px; background:#fbfcfe; }
+  .dept[open] { background:#fff; }
+  .dept summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; font-size:14.5px;
+    min-height:28px; }
+  .dept summary::-webkit-details-marker { display:none; }
+  .dept summary::before { content:'›'; color:var(--muted); font-size:18px; width:10px; transition:transform .15s; }
+  .dept[open] summary::before { transform:rotate(90deg); }
+  .dept .muted { color:var(--muted); font-weight:400; font-size:12.5px; }
+  .dept .pick { margin-left:auto; font-size:12px; color:var(--muted); }
+  .dept .pick.has { background:var(--blue); color:#fff; border-radius:999px; padding:1px 9px; font-weight:700; }
+  .people { display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin-top:10px; }
+  .chip { border:1px solid var(--line2); border-radius:999px; padding:7px 13px; font-size:14px; cursor:pointer;
+    background:#fff; user-select:none; -webkit-user-select:none; transition:background .12s, color .12s; }
+  .chip:hover { border-color:var(--blue); }
+  .chip.on { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600; }
+  .chip.on::before { content:'✓ '; }
+  .alldept { font-size:13px; color:var(--blue); cursor:pointer; font-weight:600; text-decoration:none; padding:4px 2px; }
+  #addPersonToggle { display:inline-block; margin-top:6px; }
+  .addbox { border:1px dashed var(--blue); border-radius:11px; padding:14px; margin-top:10px; background:var(--blue-50); }
+  .addbox .acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+
+  /* ---------- สิ่งที่ต้องทำ ---------- */
+  .sec-head { display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .sec-head h2 { margin:0; font-size:19px; }
+  .count { background:var(--blue); color:#fff; border-radius:999px; font-size:13px; font-weight:700; padding:1px 10px; }
+  .sec-head .rule { margin-left:auto; font-size:12.5px; color:var(--muted); }
+  .item { position:relative; border:1px solid var(--line); border-radius:13px; background:#fff;
+    padding:14px 14px 14px 58px; margin-bottom:12px; transition:border-color .15s, box-shadow .15s; }
+  .item:focus-within { border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-50); }
+  .item .n { position:absolute; left:16px; top:40px; width:30px; height:30px; border-radius:50%;
+    background:var(--blue-50); color:var(--blue); font-weight:700; font-size:14px; display:grid; place-items:center; }
+  .item .del { position:absolute; right:8px; top:5px; width:34px; height:32px; border:0; border-radius:10px;
+    background:transparent; color:var(--muted); font-size:22px; line-height:1; cursor:pointer; }
+  .item .del:hover { background:var(--red-50); color:var(--red); }
+  .item .task { font-size:17px; font-weight:600; }
+  .item .note { margin-top:0; }
+  .item .lnote { margin-top:10px; }
+  .item .grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto; gap:10px; margin-top:12px; }
+  .seg { display:flex; border:1px solid var(--line2); border-radius:10px; overflow:hidden; height:44px; background:#fff; }
+  .seg button { flex:1; border:0; border-left:1px solid var(--line2); background:#fff; padding:0 13px;
+    font-size:14.5px; font-weight:600; color:var(--sub); cursor:pointer; }
+  .seg button:first-child { border-left:0; }
+  .seg button.on[data-v="High"] { background:var(--red-50); color:var(--red); }
+  .seg button.on[data-v="Medium"] { background:var(--amber-50); color:var(--amber); }
+  .seg button.on[data-v="Low"] { background:#eef1f4; color:var(--ink); }
+  .add { width:100%; min-height:54px; border:1.5px dashed var(--line2); border-radius:13px; background:transparent;
+    color:var(--blue); font-size:16px; font-weight:700; cursor:pointer; transition:background .15s, border-color .15s; }
+  .add:hover { background:var(--blue-50); border-color:var(--blue); }
+  .after { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:16px; align-items:start; }
+
+  /* ---------- ข้อความแจ้ง ---------- */
+  .msg { display:none; padding:13px 16px; border-radius:12px; font-size:14.5px; white-space:pre-wrap; border:1px solid; }
+  .msg.err { background:var(--red-50); border-color:#ffc9c9; color:var(--red); }
+  .msg.ok { background:var(--green-50); border-color:#b2f2bb; color:var(--green); }
+
+  /* ---------- หน้าต่างลอย (ยืนยัน / ผลลัพธ์) ----------
+     ห้ามใช้ window.confirm() เพราะ iframe ของ Apps Script ไม่อนุญาต จึงทำหน้าต่างเอง
+     แตะพื้นหลังแล้วไม่ปิด — ปุ่มยกเลิกบางกรณีมีผลจริง (เช่นทิ้งข้อมูลสำรอง) ต้องกดตั้งใจเท่านั้น */
+  .modal { position:fixed; inset:0; z-index:50; background:rgba(15,23,42,.45); display:none;
+    align-items:center; justify-content:center; padding:20px; }
+  .modal.open { display:flex; }
+  #confirm { z-index:60; }
+  .dialog { background:#fff; border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,.25); width:min(560px,100%);
+    max-height:calc(100vh - 40px); overflow:auto; padding:24px; font-size:15px; line-height:1.75; }
+  .dialog.wide { width:min(900px,100%); }
+  .dialog .acts { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:20px; }
+  .dlg-head { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .dlg-head h3 { margin:0; font-size:19px; color:var(--green); flex:1; }
+  .x { width:40px; height:40px; border:0; border-radius:10px; background:#f1f3f5; font-size:22px; cursor:pointer; }
+  .dialog .row { margin:12px 0; }
+  .shot { display:block; max-width:100%; max-height:68vh; margin:0 auto; border:1px solid var(--line);
+    border-radius:12px; background:#fff; }
+  .linebox summary { cursor:pointer; font-weight:600; color:var(--sub); }
+  #rText { margin-top:8px; height:160px; font-family:ui-monospace, monospace; font-size:13px; }
+
+  /* ---------- จอเล็ก ----------
+     iPad แนวตั้ง (≈820px) ยังคงสองคอลัมน์ ซ้ายข้อมูลประชุม กลางงาน ตามที่ใช้จริงระหว่างประชุม
+     ต่ำกว่า 760px (มือถือ) ถึงเรียงลงมาคอลัมน์เดียว */
+  @media (max-width: 1100px) {
+    .wrap { grid-template-columns:290px minmax(0,1fr); padding:14px; gap:14px; }
+    .side { top:78px; max-height:calc(100vh - 92px); }
+    .card { padding:16px; }
+    .after { grid-template-columns:1fr; }
+  }
+  @media (max-width: 960px) {
+    .item .grid { grid-template-columns:1fr 1fr; }
+    .item .grid > :last-child { grid-column:1 / -1; }
+  }
+  @media (max-width: 760px) {
+    .wrap { grid-template-columns:1fr; }
+    .side { position:static; max-height:none; overflow:visible; padding:0; }
+  }
+  @media (max-width: 560px) {
+    .top-in { flex-wrap:wrap; padding:10px 14px; }
+    .brand { flex-basis:100%; }
+    .top .btn { flex:1; }
+    .item { padding:14px; }
+    .item .n { position:static; margin-bottom:8px; }
+    .dialog { padding:18px; }
   }
 </style>
 </head>
 <body>
 
-<div id="msg" class="msg"></div>
-
-<div id="confirm" class="confirm">
-  <div id="confirmText"></div>
-  <div style="margin-top:12px">
-    <button class="btn primary" onclick="confirmYes()">ยืนยัน</button>
-    <button class="btn" onclick="confirmNo()">ยกเลิก</button>
-  </div>
-</div>
-
-<div class="card">
-  <h2>ข้อมูลประชุม <small id="mid"></small></h2>
-  <div class="grid">
-    <div><label>ชื่อการประชุม *</label><input id="title"></div>
-    <div class="grid g4">
-      <div><label>วันที่ *</label><input id="date" type="date"></div>
-      <div><label>เริ่ม</label><input id="start_time" type="time"></div>
-      <div><label>จบ</label><input id="end_time" type="time"></div>
-      <div><label>สถานที่</label><input id="location"></div>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div style="min-width:0">
+        <h1>บันทึกการประชุม <span id="mid" class="pill"></span></h1>
+        <div class="meta"><span id="status">กำลังโหลด…</span><span id="backup"></span><span id="build"></span></div>
+      </div>
     </div>
-    <div class="grid g4">
-      <div><label>ประธาน</label><select id="chair"></select></div>
-      <div><label>ผู้จดบันทึก *</label><select id="note_taker"></select></div>
+    <button class="btn" id="bSave" onclick="save(false)">บันทึกร่าง</button>
+    <button class="btn primary" id="bDone" onclick="finish()">ปิดประชุม &amp; สร้างรูป</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ซ้าย: กรอกตอนเริ่มประชุม -->
+  <aside class="side">
+    <section class="card">
+      <h2><span class="ico">📋</span>ข้อมูลประชุม</h2>
+      <div class="f"><label for="title">ชื่อการประชุม *</label><input id="title"></div>
+      <div class="f"><label for="date">วันที่ *</label><input id="date" type="date"></div>
+      <div class="f two">
+        <div><label for="start_time">เริ่ม</label><input id="start_time" type="time"></div>
+        <div><label for="end_time">จบ</label><input id="end_time" type="time"></div>
+      </div>
+      <div class="f"><label for="location">สถานที่</label><input id="location"></div>
+      <div class="f"><label for="chair">ประธาน</label><select id="chair"></select></div>
+      <div class="f"><label for="note_taker">ผู้จดบันทึก *</label><select id="note_taker"></select></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ico">👥</span>ผู้เข้าร่วม <small id="peopleTotal">ยังไม่ได้เลือกใคร</small></h2>
+      <div id="people"></div>
+      <a id="addPersonToggle" class="alldept" onclick="toggleAddPerson(true)">+ มีคนมาเพิ่ม พิมพ์ชื่อเข้าไปเลย</a>
+      <div id="addPerson" class="addbox" hidden>
+        <div class="f"><label for="newName">ชื่อ นามสกุล *</label><input id="newName"></div>
+        <div class="f"><label for="newDept">แผนก <span class="opt">(ไม่บังคับ)</span></label>
+          <input id="newDept" list="deptList"></div>
+        <datalist id="deptList"></datalist>
+        <div class="acts">
+          <button class="btn primary" id="btnAddPerson" onclick="submitNewPerson()">เพิ่มและเลือก</button>
+          <button class="btn" onclick="toggleAddPerson(false)">ปิด</button>
+        </div>
+        <div id="addPersonMsg" class="hint"></div>
+      </div>
+      <div id="dupWarn" class="hint warn"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ico">🗂</span>วาระการประชุม <small>บรรทัดละ 1 วาระ</small></h2>
+      <textarea id="agenda"></textarea>
+    </section>
+  </aside>
+
+  <!-- กลาง: จดระหว่างประชุม -->
+  <main class="main">
+    <div id="msg" class="msg"></div>
+
+    <section class="card">
+      <div class="sec-head">
+        <h2><span class="ico">✅</span>สิ่งที่ต้องทำ</h2>
+        <span id="itemCount" class="count">0</span>
+        <span class="rule">หนึ่งงาน = หนึ่งคนรับผิดชอบ</span>
+      </div>
+      <div id="rows"></div>
+      <button class="add" onclick="addItem()">+ เพิ่มงาน</button>
+      <div class="hint">กด Enter ในช่อง "ทำอะไร" เพื่อไปงานถัดไป · งานใหม่ใช้วันเสร็จเดียวกับงานก่อนหน้าให้อัตโนมัติ</div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ico">⚖️</span>มติที่ประชุม <small>บรรทัดละ 1 ข้อ</small></h2>
+      <textarea id="decisions"></textarea>
+    </section>
+
+    <div class="after">
+      <section class="card">
+        <h2><span class="ico">⏳</span>ประเด็นค้าง / ความเสี่ยง <small>บรรทัดละ 1 ข้อ</small></h2>
+        <textarea id="open_issues"></textarea>
+      </section>
+      <section class="card">
+        <h2><span class="ico">📅</span>ประชุมครั้งถัดไป</h2>
+        <input id="next_meeting_at" type="datetime-local">
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- หน้าต่างยืนยัน -->
+<div id="confirm" class="modal" role="dialog" aria-modal="true">
+  <div class="dialog">
+    <div id="confirmText"></div>
+    <div class="acts">
+      <button class="btn" onclick="confirmNo()">ยกเลิก</button>
+      <button class="btn primary" id="confirmOk" onclick="confirmYes()">ยืนยัน</button>
     </div>
   </div>
 </div>
 
-<div class="card">
-  <h2>ผู้เข้าร่วม <small id="peopleTotal">ยังไม่ได้เลือกใคร</small></h2>
-  <div id="people"></div>
-
-  <a id="addPersonToggle" class="alldept" style="display:inline-block;margin-top:8px"
-     onclick="toggleAddPerson(true)">+ มีคนมาเพิ่ม พิมพ์ชื่อเข้าไปเลย</a>
-
-  <div id="addPerson" class="addbox" hidden>
-    <div class="grid g3">
-      <div><label>ชื่อ *</label><input id="newName"></div>
-      <div><label>แผนก</label><input id="newDept" list="deptList"></div>
+<!-- หน้าต่างผลลัพธ์หลังปิดประชุม -->
+<div id="result" class="modal" role="dialog" aria-modal="true">
+  <div class="dialog wide">
+    <div class="dlg-head">
+      <h3>✅ ปิดประชุมเรียบร้อย</h3>
+      <button class="x" title="ปิดหน้าต่างนี้" onclick="closeResult()">×</button>
     </div>
-    <datalist id="deptList"></datalist>
-    <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <button class="btn primary" id="btnAddPerson" onclick="submitNewPerson()">เพิ่มและเลือกเป็นผู้เข้าร่วม</button>
-      <button class="btn" onclick="toggleAddPerson(false)">ปิด</button>
-      <span id="addPersonMsg" class="hint" style="margin:0"></span>
+    <div class="row" id="rClosed"></div>
+    <div class="row" id="rImage"></div>
+    <details class="row linebox">
+      <summary>ข้อความสำหรับวางในกลุ่ม LINE</summary>
+      <textarea id="rText"></textarea>
+      <div style="margin-top:8px">
+        <button class="btn" onclick="copyLine()">คัดลอกข้อความ</button>
+        <span id="rCopied" style="color:var(--green);font-size:13px"></span>
+      </div>
+    </details>
+    <div class="acts">
+      <button class="btn" onclick="closeResult()">กลับไปแก้ไข</button>
+      <button class="btn primary" onclick="askNewMeeting()">เริ่มประชุมใหม่</button>
     </div>
-    <div class="hint">คนที่เพิ่มจะถูกบันทึกลงชีต people จริง จึงเลือกเป็นผู้เข้าร่วมและรับงานได้ในครั้งต่อ ๆ ไป</div>
   </div>
-
-  <div id="dupWarn" class="hint" style="color:#c92a2a"></div>
-  <div class="hint">แยกตามแผนกจากคอลัมน์ department ในชีต people · กดหัวแผนกเพื่อพับ/กาง · กดชื่อเพื่อเลือก</div>
-</div>
-
-<div class="card">
-  <h2>วาระการประชุม <small>บรรทัดละ 1 วาระ</small></h2>
-  <textarea id="agenda"></textarea>
-</div>
-
-<div class="card">
-  <h2>สิ่งที่ต้องทำ <small>หนึ่งบรรทัด = หนึ่งงาน = หนึ่งคน</small></h2>
-  <table>
-    <thead><tr><th></th><th>ทำอะไร * (และต้องใช้อะไร)</th><th>ใคร *</th><th>เสร็จเมื่อไหร่ *</th><th>ความสำคัญ</th><th></th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
-  <button class="add" onclick="addRow()">+ เพิ่มงาน</button>
-  <div class="hint">แถวใหม่จะใช้กำหนดเสร็จเดิมของแถวก่อนหน้าให้อัตโนมัติ แก้ทีหลังได้ ·
-    ช่องที่สองใช้บอกว่างานนั้นต้องใช้อะไรหรือรออะไรอยู่ จะถูกใส่ลงในรูปสรุปด้วย</div>
-</div>
-
-<div class="card">
-  <h2>มติที่ประชุม <small>บรรทัดละ 1 ข้อ</small></h2>
-  <textarea id="decisions"></textarea>
-</div>
-
-<div class="card">
-  <h2>ประเด็นค้าง และนัดครั้งหน้า</h2>
-  <div class="grid">
-    <div><label>ประเด็นค้าง / ความเสี่ยง (บรรทัดละ 1 ข้อ)</label><textarea id="open_issues"></textarea></div>
-    <div style="max-width:260px"><label>ประชุมครั้งถัดไป</label><input id="next_meeting_at" type="datetime-local"></div>
-  </div>
-</div>
-
-<div class="result" id="result">
-  <h3>ปิดประชุมเรียบร้อย</h3>
-  <div class="row" id="rClosed"></div>
-  <div class="row" id="rImage"></div>
-  <div class="row">
-    <div style="font-size:12px;color:var(--muted);margin-bottom:4px">ข้อความสำหรับวางในกลุ่ม LINE</div>
-    <textarea id="rText" style="height:150px;font-family:monospace;font-size:12px"></textarea>
-    <button class="btn" style="margin-top:6px" onclick="copyLine()">คัดลอกข้อความ</button>
-    <span id="rCopied" style="color:#2b8a3e;font-size:12px"></span>
-  </div>
-  <div class="row" style="border-top:1px solid #b2f2bb;padding-top:12px">
-    <button class="btn primary" onclick="askNewMeeting()">เริ่มประชุมใหม่ (ล้างฟอร์ม)</button>
-    <span class="hint" style="margin-left:8px">ประชุมที่เพิ่งปิดจะยังอยู่ในชีต ไม่ถูกลบ</span>
-  </div>
-</div>
-
-<div class="bar">
-  <span class="sp">
-    <span id="status">กำลังโหลด…</span>
-    <span id="backup" class="build"></span>
-    <span id="build" class="build"></span>
-  </span>
-  <button class="btn" id="bSave" onclick="save(false)">บันทึกร่าง</button>
-  <button class="btn primary" id="bDone" onclick="finish()">ปิดประชุม &amp; สร้างรูปสรุป</button>
 </div>
 
 <script>
@@ -313,34 +440,82 @@ function updatePickCounts() {
   el('peopleTotal').textContent = total ? 'เลือกไว้ ' + total + ' คน' : 'ยังไม่ได้เลือกใคร';
 }
 
+var PRI = [['High', 'สูง'], ['Medium', 'กลาง'], ['Low', 'ต่ำ']];
+
+/**
+ * การ์ดงานหนึ่งใบ = หนึ่งงาน หนึ่งคน
+ * ความสำคัญเป็นปุ่มสามปุ่มแทน dropdown — แตะครั้งเดียวจบ เหมาะกับนิ้วและปากกา
+ */
 function addRow(item) {
   item = item || {};
-  var tb = el('rows');
-  // แถวใหม่หยิบกำหนดเสร็จของแถวสุดท้ายมาใช้ จะได้ไม่ต้องเลือกวันซ้ำ ๆ ระหว่างประชุม
+  var box = el('rows');
+  // งานใหม่หยิบกำหนดเสร็จของงานสุดท้ายมาใช้ จะได้ไม่ต้องเลือกวันซ้ำ ๆ ระหว่างประชุม
   var due = item.due_date || lastDue();
-  var tr = document.createElement('tr');
-  tr.innerHTML =
-    '<td class="n">' + (tb.children.length + 1) + '</td>' +
-    '<td><input class="task" value="' + escAttr(item.task) + '">' +
-      '<input class="note" value="' +
-      escAttr(item.note) + '"></td>' +
-    '<td style="width:150px"><select class="owner">' + personOptions(item.owner) + '</select></td>' +
-    '<td style="width:150px"><input class="due" type="date" value="' + escAttr(due) + '"></td>' +
-    '<td style="width:110px"><select class="pri">' +
-      ['High', 'Medium', 'Low'].map(function (p) {
-        return '<option' + (p === (item.priority || 'Medium') ? ' selected' : '') + '>' + p + '</option>';
-      }).join('') + '</select></td>' +
-    '<td class="x"><button class="del" title="ลบแถวนี้" onclick="delRow(this)">×</button></td>';
-  tb.appendChild(tr);
+  var pri = item.priority || 'Medium';
+  var row = document.createElement('div');
+  row.className = 'item';
+  row.innerHTML =
+    '<span class="n">' + (box.children.length + 1) + '</span>' +
+    '<button class="del" title="ลบงานนี้" onclick="delRow(this)">×</button>' +
+    '<label>ทำอะไร *</label>' +
+    '<input class="task" value="' + escAttr(item.task) + '">' +
+    '<label class="lnote">ต้องใช้อะไร / รออะไรอยู่ <span class="opt">(ไม่บังคับ)</span></label>' +
+    '<input class="note" value="' + escAttr(item.note) + '">' +
+    '<div class="grid">' +
+      '<div><label>ใคร *</label><select class="owner">' + personOptions(item.owner) + '</select></div>' +
+      '<div><label>เสร็จเมื่อไหร่ *</label><input class="due" type="date" value="' + escAttr(due) + '"></div>' +
+      '<div><label>ความสำคัญ</label><div class="seg pri" data-value="' + escAttr(pri) + '">' +
+        PRI.map(function (x) {
+          return '<button type="button" data-v="' + x[0] + '"' + (x[0] === pri ? ' class="on"' : '') + '>' +
+                 x[1] + '</button>';
+        }).join('') +
+      '</div></div>' +
+    '</div>';
+  box.appendChild(row);
+
   // ผู้รับผิดชอบที่ไม่อยู่ในทะเบียน (เช่นกู้คืนจากสำรอง) ต้องยังเลือกค้างไว้ ไม่ใช่หายเงียบ ๆ
-  var sel = tr.querySelector('.owner');
+  var sel = row.querySelector('.owner');
   if (item.owner && sel.value !== item.owner) {
     var o = document.createElement('option');
     o.value = o.textContent = item.owner;
     sel.appendChild(o);
     sel.value = item.owner;
   }
-  return tr;
+
+  var seg = row.querySelector('.pri');
+  [].slice.call(seg.querySelectorAll('button')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      seg.dataset.value = btn.dataset.v;
+      [].slice.call(seg.children).forEach(function (b2) { b2.classList.toggle('on', b2 === btn); });
+      markDirty();
+    });
+  });
+
+  // Enter ในช่อง "ทำอะไร" = ไปงานถัดไป (ไม่มีก็สร้างใหม่) จดต่อเนื่องได้โดยไม่ต้องจับเมาส์
+  row.querySelector('.task').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    var next = row.nextElementSibling || addRow();
+    next.querySelector('.task').focus();
+  });
+
+  updateCount();
+  return row;
+}
+
+/** ปุ่ม + เพิ่มงาน: สร้างการ์ดใหม่แล้วพาไปพิมพ์ทันที */
+function addItem() {
+  var row = addRow();
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.querySelector('.task').focus();
+  markDirty();
+}
+
+/** ตัวเลขข้างหัวข้อ = งานที่เขียนแล้ว (การ์ดว่างไม่นับ) */
+function updateCount() {
+  var n = 0;
+  [].slice.call(el('rows').querySelectorAll('.task')).forEach(function (t) { if (t.value.trim()) n++; });
+  el('itemCount').textContent = n;
 }
 
 function lastDue() {
@@ -350,7 +525,7 @@ function lastDue() {
 }
 
 function delRow(btn) {
-  btn.closest('tr').remove();
+  btn.closest('.item').remove();
   renumber();
   markDirty();
 }
@@ -358,6 +533,7 @@ function delRow(btn) {
 function renumber() {
   var rows = el('rows').children;
   for (var i = 0; i < rows.length; i++) rows[i].querySelector('.n').textContent = i + 1;
+  updateCount();
 }
 
 function collect() {
@@ -376,7 +552,7 @@ function collect() {
     if (!task && !owner) continue;
     items.push({
       task: task, owner: owner, due_date: due,
-      priority: r.querySelector('.pri').value,
+      priority: r.querySelector('.pri').dataset.value,
       note: r.querySelector('.note').value.trim()
     });
   }
@@ -412,6 +588,7 @@ var BACKUP_TIMER = null;
 
 function markDirty() {
   DIRTY = true;
+  updateCount();
   EDIT_SEQ++;
   clearTimeout(BACKUP_TIMER);
   BACKUP_TIMER = setTimeout(backupDraft, 800);
@@ -429,7 +606,7 @@ function backupDraft() {
       at: Date.now(), meeting_id: MEETING_ID, data: draftContent()
     }));
     var t = new Date();
-    el('backup').textContent = '· สำรองในเครื่องแล้ว ' +
+    el('backup').textContent = '💾 สำรองในเครื่องแล้ว ' +
       ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
   } catch (e) {
     // เบราว์เซอร์บางแบบปิด storage (โหมดไม่ระบุตัวตน) — ใช้งานต่อได้ แค่ไม่มีสำรอง
@@ -497,7 +674,7 @@ function applyDraft(d) {
   });
   el('rows').innerHTML = '';
   (d.items || []).forEach(addRow);
-  if (!(d.items || []).length) { addRow(); addRow(); addRow(); }
+  if (!(d.items || []).length) addRow();
   markDirty();
   setStatus('กู้คืนแล้ว — ยังไม่ได้บันทึกขึ้นชีต');
   show('ok', 'กู้คืนข้อมูลแล้ว ตรวจดูแล้วกด "บันทึกร่าง" เพื่อเก็บขึ้นชีต' +
@@ -589,12 +766,12 @@ function showConfirm(html, action, onCancel) {
   CONFIRM_ACTION = action;
   CONFIRM_CANCEL = onCancel || null;
   el('confirmText').innerHTML = html;
-  el('confirm').style.display = 'block';
-  el('confirm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el('confirm').classList.add('open');
+  el('confirmOk').focus();
 }
 
 function hideConfirm() {
-  el('confirm').style.display = 'none';
+  el('confirm').classList.remove('open');
   CONFIRM_ACTION = null;
   CONFIRM_CANCEL = null;
 }
@@ -694,8 +871,12 @@ function showResult(r) {
 
   el('rText').value = r.line_text || '';
   el('rCopied').textContent = '';
-  el('result').style.display = 'block';
-  el('result').scrollIntoView({ behavior: 'smooth' });
+  el('result').classList.add('open');
+}
+
+/** ปิดหน้าต่างผลลัพธ์เพื่อกลับไปแก้ — ประชุมยังปิดอยู่ กดปิดอีกครั้งจะได้รูปฉบับแก้ไข */
+function closeResult() {
+  el('result').classList.remove('open');
 }
 
 function copyLine() {
@@ -832,7 +1013,7 @@ function renderContext(ctx) {
 function init(data) {
   // เรียกซ้ำได้ (ปุ่มเริ่มประชุมใหม่ใช้ฟังก์ชันนี้) จึงต้องล้างของเดิมก่อนเสมอ
   el('rows').innerHTML = '';
-  el('result').style.display = 'none';
+  el('result').classList.remove('open');
   hideConfirm();
   toggleAddPerson(false);
   el('addPersonMsg').textContent = '';
@@ -854,7 +1035,7 @@ function init(data) {
   renderPeople(data.meeting.attendees || []);
 
   if (data.items.length) data.items.forEach(addRow);
-  else { addRow(); addRow(); addRow(); }
+  else addRow();
 
   setStatus(data.meeting.sent ? 'ประชุมนี้ปิดไปแล้ว แก้ไขแล้วกดปิดอีกครั้งจะได้รูปฉบับแก้ไข' : 'พร้อมจด');
   if (!PEOPLE.length) show('err', 'ยังไม่มีรายชื่อในชีต people — ไปกรอกชื่อทีมก่อน แล้วเปิดฟอร์มนี้ใหม่');
@@ -867,6 +1048,19 @@ google.script.run
          (readBackup() ? '\n\nข้อมูลที่พิมพ์ค้างไว้ยังสำรองอยู่ในเครื่องนี้ ลองรีเฟรชอีกครั้ง' : ''));
   })
   .webInit();
+
+// เลือกประธานหรือผู้จดแล้ว ติ๊กเป็นผู้เข้าร่วมให้เลย คนเหล่านี้อยู่ในห้องประชุมแน่นอน
+['chair', 'note_taker'].forEach(function (id) {
+  el(id).addEventListener('change', function () {
+    var name = el(id).value;
+    [].slice.call(document.querySelectorAll('#people .chip')).forEach(function (c) {
+      if (c.dataset.name !== name || c.classList.contains('on')) return;
+      c.classList.add('on');
+      c.closest('details').open = true;
+    });
+    updatePickCounts();
+  });
+});
 
 // พิมพ์ / เลือกวันที่ / เปลี่ยน dropdown ช่องไหนก็ตาม ถือว่าแก้ข้อมูลและต้องสำรอง
 // (ยกเว้นช่องเพิ่มคนใหม่และข้อความ LINE ซึ่งไม่ได้เป็นข้อมูลประชุม)

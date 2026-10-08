@@ -20,13 +20,14 @@ STUB = """
 var CALLS = [];
 var FAKE_CTX = { build: '2026-09-17 22:50', duplicate_names: [] };
 var FAKE_PEOPLE = [
-  { name: 'กษมา', department: 'QA&QC' }, { name: 'นิภาพร', department: 'QA&QC' },
-  { name: 'ปณชัย', department: 'QC' }, { name: 'สมชาย', department: 'QC' },
-  { name: 'สุดา', department: 'QC' }, { name: 'ประเสริฐ', department: 'QC' },
-  { name: 'วิภา', department: 'QC' }, { name: 'ธนกร', department: 'Production' },
-  { name: 'อรุณ', department: 'Production' }, { name: 'พิมพ์ใจ', department: 'Production' },
-  { name: 'ชัยวัฒน์', department: 'Production' }, { name: 'มานพ', department: 'Warehouse' },
-  { name: 'เกษม', department: 'Warehouse' }, { name: 'แขกรับเชิญ', department: '' }
+  // ชื่อสมมติทั้งหมด ไม่ใช่รายชื่อพนักงานจริง
+  { name: 'Anong Saelim', department: 'QA&QC' }, { name: 'Boonsri Chaiyo', department: 'QC' },
+  { name: 'Chanida Rattanakul', department: 'QC' }, { name: 'Duangjai Meesuk', department: 'QC' },
+  { name: 'Ekkachai Thongdee', department: 'QC' }, { name: 'Fasai Wongsiri', department: 'QA' },
+  { name: 'Gamon Prasert', department: 'QA' }, { name: 'Hathai Boonma', department: 'PD' },
+  { name: 'Itsara Kaewkla', department: 'PD' }, { name: 'Jirayu Somboon', department: 'IT' },
+  { name: 'Kanya Phromma', department: 'IT' }, { name: 'Lamai Srisuk', department: 'WH' },
+  { name: 'Manop Inthong', department: 'Plant Manager' }, { name: 'Guest', department: '' }
 ];
 // google.script.run ของจริงคืนอ็อบเจ็กต์ใหม่ทุกครั้งที่เข้าถึง ทำให้เรียกหลายคำสั่งพร้อมกันได้
 // สตับจึงต้องใช้ getter ไม่งั้น handler ของคำสั่งที่เรียกทีหลังจะไปทับของคำสั่งแรก
@@ -134,6 +135,9 @@ def main():
         raise SystemExit('ไม่พบ <script> ใน FormUi.html')
     html = html.replace('<script>', STUB.strip() + '\n<script>', 1)
     html = html.replace('<title>', '<title>[PREVIEW] ', 1)
+    # ของจริง doGet() เติม viewport ให้ (WebApp.gs) ถ้าพรีวิวไม่มี มือถือจะเรนเดอร์กว้างเท่าจอคอม ทดสอบผิด
+    html = html.replace('<meta charset="utf-8">',
+                        '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">', 1)
     io.open(OUT, 'w', encoding='utf-8', newline='\n').write(html)
     sys.stdout.write('wrote ' + OUT + '\n')
     sys.stdout.write('script blocks: %d\n' % len(re.findall(r'<script>', html)))
