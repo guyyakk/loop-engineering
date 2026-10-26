@@ -69,6 +69,7 @@ function runTest(file) {
 
 step('เทสต์ฟังก์ชันบริสุทธิ์ (tests/smoke.js)', () => runTest('smoke.js'));
 step('เทสต์ชั้นที่คุยกับชีต (tests/sheet_smoke.js)', () => runTest('sheet_smoke.js'));
+step('เทสต์ตัววาดรูปสรุป (tests/render_smoke.js)', () => runTest('render_smoke.js'));
 
 console.log('');
 let failed = 0;

@@ -5,7 +5,7 @@
 <base target="_top">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap">
 <style>
   /*
    * เลย์เอาต์: ซ้าย = ข้อมูลที่กรอกตอนเริ่มประชุม (ชื่อเรื่อง เวลา บทบาท ผู้เข้าร่วม วาระ)
@@ -144,14 +144,27 @@
   #confirm { z-index:60; }
   .dialog { background:#fff; border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,.25); width:min(560px,100%);
     max-height:calc(100vh - 40px); overflow:auto; padding:24px; font-size:15px; line-height:1.75; }
-  .dialog.wide { width:min(900px,100%); }
+  .dialog.wide { width:min(1120px,100%); }
   .dialog .acts { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:20px; }
   .dlg-head { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
   .dlg-head h3 { margin:0; font-size:19px; color:var(--green); flex:1; }
   .x { width:40px; height:40px; border:0; border-radius:10px; background:#f1f3f5; font-size:22px; cursor:pointer; }
   .dialog .row { margin:12px 0; }
-  .shot { display:block; max-width:100%; max-height:68vh; margin:0 auto; border:1px solid var(--line);
-    border-radius:12px; background:#fff; }
+  .res { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:20px; align-items:start; margin-top:4px; }
+  .res-img { background:#eef1f6; border-radius:12px; padding:12px; min-height:220px; display:grid; place-items:center; }
+  .res-img.busy img { opacity:.5; transition:opacity .2s; }
+  .shot { display:block; max-width:100%; max-height:64vh; margin:0 auto; border-radius:6px;
+    box-shadow:0 2px 12px rgba(15,23,42,.15); background:#fff; }
+  .res-label { font-weight:700; font-size:14px; color:var(--sub); margin-bottom:10px; }
+  .themes { display:flex; flex-wrap:wrap; gap:8px; }
+  .sw { width:34px; height:34px; border-radius:50%; border:3px solid #fff; padding:0; cursor:pointer;
+    box-shadow:0 0 0 1px var(--line2); }
+  .sw.on { box-shadow:0 0 0 3px var(--ink); }
+  .sw-custom { display:flex; align-items:center; gap:10px; margin:14px 0 18px; font-size:14px; font-weight:600;
+    color:var(--sub); cursor:pointer; }
+  .sw-custom input { width:42px; height:42px; min-height:0; padding:2px; border-radius:10px; cursor:pointer; }
+  .sw-custom.on input { box-shadow:0 0 0 3px var(--ink); }
+  .save-img { width:100%; }
   .linebox summary { cursor:pointer; font-weight:600; color:var(--sub); }
   #rText { margin-top:8px; height:160px; font-family:ui-monospace, monospace; font-size:13px; }
 
@@ -169,6 +182,7 @@
     .item .grid > :last-child { grid-column:1 / -1; }
   }
   @media (max-width: 760px) {
+    .res { grid-template-columns:1fr; }
     .wrap { grid-template-columns:1fr; }
     .side { position:static; max-height:none; overflow:visible; padding:0; }
   }
@@ -283,7 +297,7 @@
   </div>
 </div>
 
-<!-- หน้าต่างผลลัพธ์หลังปิดประชุม -->
+<!-- หน้าต่างผลลัพธ์หลังปิดประชุม: ดูรูป เลือกสี แล้วกดบันทึก -->
 <div id="result" class="modal" role="dialog" aria-modal="true">
   <div class="dialog wide">
     <div class="dlg-head">
@@ -291,7 +305,20 @@
       <button class="x" title="ปิดหน้าต่างนี้" onclick="closeResult()">×</button>
     </div>
     <div class="row" id="rClosed"></div>
-    <div class="row" id="rImage"></div>
+    <div class="res">
+      <div class="res-img" id="rImage"></div>
+      <div class="res-side">
+        <div class="res-label">สีของรูป <span id="themeName" class="opt"></span></div>
+        <div id="themes" class="themes"></div>
+        <label class="sw-custom" id="customWrap">
+          <input type="color" id="customColor" oninput="onCustomColor()"><span>เลือกสีเอง</span>
+        </label>
+        <button class="btn primary save-img" id="bSaveImg" onclick="saveImage()">บันทึกรูปลง Drive</button>
+        <div id="rSaved" class="hint"></div>
+        <div class="hint">iPad / มือถือ: กดค้างที่รูป → บันทึกรูปภาพ แล้วส่งเข้า LINE<br>
+          คอม: คลิกขวาที่รูป → Save image as</div>
+      </div>
+    </div>
     <details class="row linebox">
       <summary>ข้อความสำหรับวางในกลุ่ม LINE</summary>
       <textarea id="rText"></textarea>
@@ -812,7 +839,7 @@ function finish() {
         h.push('ประชุมนี้ปิดไปแล้วเมื่อ ' + escAttr(pv.closed_at) +
                ' — รูปใหม่จะติดคำว่า <b>ฉบับแก้ไข</b> และรูปเดิมยังเก็บไว้ใน Drive');
       } else {
-        h.push('รูปจะประทับเวลาปิดประชุมไว้ ใช้อ้างอิงมติภายหลังได้');
+        h.push('ขั้นถัดไปจะเห็นรูปสรุป เลือกสีได้ก่อนกดบันทึกลง Drive');
       }
       if (pv.warnings.length) {
         h.push('<b>ข้อควรระวัง</b>');
@@ -827,7 +854,7 @@ function finish() {
 
 function doSend() {
   busy(true);
-  setStatus('กำลังสร้างรูป… อาจใช้เวลาสัก 10–20 วินาที');
+  setStatus('กำลังปิดประชุม…');
   google.script.run
     .withSuccessHandler(showResult)
     .withFailureHandler(function (e) { handleFailure(e, doSend); })
@@ -852,31 +879,476 @@ function showResult(r) {
   // ทุกค่าที่มาจากชีตต้อง escape ก่อนต่อเข้า HTML เพราะเป็นข้อความที่คนกรอกเองได้
   el('rClosed').innerHTML = r.already_closed
     ? '🔒 ประชุมนี้ปิดไว้ตั้งแต่ ' + escAttr(r.closed_at) + ' — รูปนี้เป็น <b>ฉบับแก้ไข</b> รูปเดิมยังอยู่ใน Drive'
-    : '🔒 ปิดประชุมเมื่อ ' + escAttr(r.closed_at) + ' — เซฟรูปแล้วส่งเข้ากลุ่ม LINE ได้เลย';
+    : '🔒 ปิดประชุมเมื่อ ' + escAttr(r.closed_at) + ' — เลือกสี กดบันทึก แล้วส่งรูปเข้ากลุ่ม LINE';
 
-  if (r.image_data || r.image_url) {
-    var img = r.image_data
-      ? '<img class="shot" src="' + escAttr(r.image_data) + '" alt="' +
-        escAttr(r.image_name || 'สรุปประชุม') + '">'
-      : '';
-    el('rImage').innerHTML = img +
-      '<div class="hint" style="margin-top:6px">มือถือ: กดค้างที่รูป → บันทึกรูปภาพ · คอม: คลิกขวา → Save image as' +
-      (r.image_url ? ' · <a href="' + escAttr(r.image_url) +
-        '" target="_blank" rel="noopener">เปิดใน Drive</a>' : '') +
-      ' · ' + escAttr(r.image_name || '') + '</div>';
-  } else {
-    el('rImage').innerHTML = '⚠ สร้างรูปไม่สำเร็จ: ' + escAttr(r.image_error || 'ไม่ทราบสาเหตุ') +
-      ' — ใช้ข้อความข้างล่างแทนได้';
-  }
-
+  RESULT = { meeting_id: r.meeting_id, model: r.image, dataUrl: '', savedKeys: {} };
+  el('rSaved').textContent = '';
   el('rText').value = r.line_text || '';
   el('rCopied').textContent = '';
+  renderThemePicker();
   el('result').classList.add('open');
+  refreshImage();
 }
 
 /** ปิดหน้าต่างผลลัพธ์เพื่อกลับไปแก้ — ประชุมยังปิดอยู่ กดปิดอีกครั้งจะได้รูปฉบับแก้ไข */
 function closeResult() {
+  if (RESULT && RESULT.dataUrl && !hasSavedImage()) {
+    showConfirm('รูปยังไม่ได้บันทึกลง Drive<br>ถ้าเซฟรูปลงเครื่องแล้วก็ปิดได้เลย · ยืนยันว่าจะปิดหรือไม่',
+      function () { el('result').classList.remove('open'); });
+    return;
+  }
   el('result').classList.remove('open');
+}
+
+/* ======================================================================
+   รูปสรุป — วาดด้วย canvas ในเบราว์เซอร์ตามเทมเพลต แล้วให้เลือกสีก่อนบันทึกลง Drive
+   ทำไมไม่วาดที่เซิร์ฟเวอร์: Google Slides กำหนดขนาดหน้าไม่ได้ และวาดใหม่ทีละ 10–20 วินาที
+   ทุกตัวเลขข้างล่างเป็นพิกเซลของรูปจริงที่กว้าง 2000px
+   ====================================================================== */
+var IMG_W = 2000, IMG_PAD = 70, IMG_LEFT = 625, IMG_MAX_H = 7000;
+var IMG_FONT = '"IBM Plex Sans Thai", "Sarabun", sans-serif';
+var C_INK = '#1f2937', C_LABEL = '#6b7685', C_MUTE = '#8a94a3', C_LINE = '#dfe5ee';
+var C_SOON = '#c62828', C_MID = '#b45309';
+
+var THEMES = [
+  { key: 'blue',   name: 'น้ำเงิน', main: '#1565c0', dark: '#0d47a1', light: '#1e88e5' },
+  { key: 'teal',   name: 'ฟ้าทะเล', main: '#00838f', dark: '#005662', light: '#00a3b4' },
+  { key: 'green',  name: 'เขียว',   main: '#2e7d32', dark: '#1b5e20', light: '#43a047' },
+  { key: 'purple', name: 'ม่วง',    main: '#6a1b9a', dark: '#4a148c', light: '#8e24aa' },
+  { key: 'orange', name: 'ส้ม',     main: '#d84315', dark: '#b8320b', light: '#f4511e' },
+  { key: 'slate',  name: 'เทาเข้ม', main: '#37474f', dark: '#263238', light: '#546e7a' }
+];
+var THEME = loadTheme();
+var RESULT = null;      // รูปของประชุมที่เพิ่งปิด { meeting_id, model, dataUrl, savedKeys }
+var RENDER_SEQ = 0;     // กันรูปจากการเลือกสีครั้งก่อนมาทับรูปล่าสุด เมื่อกดเปลี่ยนสีรัว ๆ
+
+function hexRgb(h) {
+  h = String(h).replace('#', '');
+  return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); });
+}
+function mixHex(a, b, t) {
+  var x = hexRgb(a), y = hexRgb(b);
+  return '#' + [0, 1, 2].map(function (i) {
+    return ('0' + Math.round(x[i] * (1 - t) + y[i] * t).toString(16)).slice(-2);
+  }).join('');
+}
+function luminance(hex) {
+  var c = hexRgb(hex).map(function (v) {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+/** สีที่ผู้ใช้เลือกเอง — ถ้าอ่อนเกินจนตัวหนังสือขาวบนแถบหัวอ่านไม่ออก จะเข้มให้เองจนอ่านได้ */
+function themeFromColor(hex) {
+  var main = hex;
+  for (var i = 0; i < 8 && luminance(main) > 0.2; i++) main = mixHex(main, '#000000', 0.15);
+  return { key: 'custom:' + hex.toLowerCase(), name: 'สีที่เลือกเอง', main: main,
+           dark: mixHex(main, '#000000', 0.3), light: mixHex(main, '#ffffff', 0.15), picked: hex };
+}
+
+/** จำสีที่เลือกไว้ในเครื่องนี้ ครั้งหน้าจะได้ไม่ต้องเลือกใหม่ */
+function loadTheme() {
+  try {
+    var t = JSON.parse(localStorage.getItem('mom-theme') || 'null');
+    if (t) {
+      var preset = THEMES.filter(function (x) { return x.key === t.key; })[0];
+      if (preset) return preset;
+      if (/^#[0-9a-f]{6}$/i.test(t.picked || '')) return themeFromColor(t.picked);
+    }
+  } catch (e) {}
+  return THEMES[0];
+}
+
+var FONTS_READY = null;
+/** โหลดฟอนต์ทุกน้ำหนักที่ใช้ก่อนวาด ไม่งั้นรูปแรกจะออกมาเป็นฟอนต์สำรอง (canvas ไม่รอฟอนต์ให้เอง) */
+function imageFontsReady() {
+  if (!FONTS_READY) {
+    var sample = 'สรุปการประชุม ABC 0123';
+    var loads = document.fonts ? ['400', '500', '600', '700'].map(function (w) {
+      return document.fonts.load(w + ' 30px "IBM Plex Sans Thai"', sample).catch(function () {});
+    }) : [];
+    FONTS_READY = Promise.race([
+      Promise.all(loads),
+      new Promise(function (ok) { setTimeout(ok, 5000); }) // เน็ตช้าก็ยังวาดได้ด้วยฟอนต์สำรอง
+    ]);
+  }
+  return FONTS_READY;
+}
+
+/* ---- ตัดบรรทัด: ภาษาไทยไม่มีช่องว่างระหว่างคำ จึงใช้ตัวตัดคำของเบราว์เซอร์ ---- */
+var WORDS = (window.Intl && Intl.Segmenter) ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+
+function breakPieces(text) {
+  if (WORDS) return Array.from(WORDS.segment(text), function (s) { return s.segment; });
+  return charPieces(text);
+}
+
+/** แยกทีละตัวอักษร แต่สระบน/ล่าง วรรณยุกต์ และสระหลังติดกับตัวหน้า ส่วนสระหน้าติดกับตัวถัดไป */
+function charPieces(text) {
+  var out = [];
+  Array.from(String(text)).forEach(function (ch) {
+    var last = out[out.length - 1];
+    if (last !== undefined &&
+        (/[ะ-ฺๅ็-๎]/.test(ch) || /[เ-ไ]$/.test(last))) {
+      out[out.length - 1] = last + ch;
+    } else {
+      out.push(ch);
+    }
+  });
+  return out;
+}
+
+/** ตัดข้อความเป็นบรรทัด บรรทัดแรกกว้าง firstW ที่เหลือกว้าง restW (เผื่อมีเลขข้อ/หัวข้อนำหน้า) */
+function wrapText(ctx, text, firstW, restW) {
+  var lines = [], line = '', max = firstW;
+  function push() { lines.push(line.replace(/\s+$/, '')); line = ''; max = restW; }
+  function add(p) {
+    if (!line && /^\s+$/.test(p)) return;
+    if (ctx.measureText(line + p).width <= max) { line += p; return; }
+    if (!line) {
+      var cs = charPieces(p); // คำเดียวยาวกว่าบรรทัด (เช่นลิงก์) ต้องหักกลางคำ
+      if (cs.length > 1) { cs.forEach(add); return; }
+      line = p;
+      return;
+    }
+    push();
+    add(p);
+  }
+  String(text === undefined || text === null ? '' : text).split('\n').forEach(function (para) {
+    breakPieces(para).forEach(add);
+    push();
+  });
+  return lines;
+}
+
+/** ข้อความบรรทัดเดียว ยาวเกินก็ตัดท้ายเป็น … */
+function fitText(ctx, text, maxW) {
+  text = String(text);
+  if (ctx.measureText(text).width <= maxW) return text;
+  var cs = charPieces(text);
+  while (cs.length > 1 && ctx.measureText(cs.join('') + '…').width > maxW) cs.pop();
+  return cs.join('') + '…';
+}
+
+/**
+ * วาดรูปสรุปทั้งหน้าลง ctx แล้วคืนความสูงทั้งหมด
+ * เรียกสองรอบ: paint=false เพื่อวัดความสูงก่อน แล้ว paint=true บนผืนผ้าใบที่สูงพอดีเนื้อหา
+ */
+function drawSummary(ctx, m, th, paint, totalH) {
+  var W = IMG_W, X = IMG_PAD, R = W - IMG_PAD;
+  var tint = mixHex(th.main, '#ffffff', 0.93);
+  var soft = mixHex(th.main, '#ffffff', 0.972);
+  var footBg = mixHex(th.main, '#eef1f5', 0.93);
+
+  function F(w, size) { return w + ' ' + size + 'px ' + IMG_FONT; }
+  function width(t, f) { ctx.font = f; return ctx.measureText(t).width; }
+  function wrap(t, f, w1, w2) { ctx.font = f; return wrapText(ctx, t, w1, w2 === undefined ? w1 : w2); }
+  function fit(t, f, w) { ctx.font = f; return fitText(ctx, t, w); }
+  function text(t, x, yMid, f, color, align) {
+    if (!paint) return;
+    ctx.font = f;
+    ctx.fillStyle = color;
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t, x, yMid);
+  }
+  function box(x, y, w, h, color) {
+    if (!paint) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  function round(x, y, w, h, r, fill, stroke, topOnly) {
+    if (!paint) return;
+    var b = topOnly ? 0 : r;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - b);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - b, y + h);
+    ctx.lineTo(x + b, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - b);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+
+  // ---------- หัวรูป: ชื่อประชุม + วัน เวลา สถานที่ บนแถบสีไล่เฉด
+  var fTitle = F(700, 64), fSub = F(500, 38), fPill = F(500, 28), sub = 'สรุปการประชุม';
+  var titleLines = wrap(m.title, fTitle, R - X);
+  var lastW = width(titleLines[titleLines.length - 1], fTitle);
+  var subInline = lastW + 36 + width(sub, fSub) <= R - X;
+  var titleTop = 40;
+  var y = titleTop + titleLines.length * 84 + (subInline ? 0 : 54);
+  var pills = [m.date ? 'วันที่ ' + m.date : '', m.time ? 'เวลา ' + m.time + ' น.' : '', m.location]
+    .filter(Boolean);
+  var pillPos = [], px = X, py = y + 19;
+  pills.forEach(function (t) {
+    var pw = Math.min(width(t, fPill) + 52, R - X);
+    if (px > X && px + pw > R) { px = X; py += 74; }
+    pillPos.push([t, px, py, pw]);
+    px += pw + 18;
+  });
+  var headH = pills.length ? py + 60 + 42 : y + 36;
+  if (paint) {
+    var g = ctx.createLinearGradient(0, 0, W, headH);
+    g.addColorStop(0, th.dark);
+    g.addColorStop(1, th.light);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, headH);
+  }
+  titleLines.forEach(function (ln, i) { text(ln, X, titleTop + 42 + i * 84, fTitle, '#ffffff'); });
+  if (subInline && paint) {
+    // ฐานตัวอักษรของหัวรองต้องตรงกับชื่อประชุมที่ใหญ่กว่า จึงวาดแบบ alphabetic แยกต่างหาก
+    ctx.font = fSub;
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(sub, X + lastW + 36, titleTop + 42 + (titleLines.length - 1) * 84 + 22);
+  } else if (!subInline) {
+    text(sub, X, titleTop + titleLines.length * 84 + 24, fSub, 'rgba(255,255,255,0.82)');
+  }
+  pillPos.forEach(function (p) {
+    round(p[1], p[2], p[3], 60, 30, 'rgba(255,255,255,0.14)', 'rgba(255,255,255,0.38)');
+    text(fit(p[0], fPill, p[3] - 52), p[1] + 26, p[2] + 30, fPill, '#ffffff');
+  });
+
+  // ---------- แถวบทบาท: ประธาน · ผู้บันทึก · จำนวนผู้เข้าร่วม
+  var rt = headH, rh = 145, colW = W / 3;
+  [['ประธาน', m.chair], ['ผู้บันทึกการประชุม', m.note_taker], ['ผู้เข้าร่วมประชุม', m.attendees.length + ' คน']]
+    .forEach(function (r, i) {
+      var x0 = colW * i;
+      if (i) box(x0 - 1, rt, 2, rh, C_LINE);
+      text(r[0], x0 + X, rt + 42, F(400, 24), C_LABEL);
+      text(fit(r[1], F(700, 36), colW - X - 30), x0 + X, rt + 88, F(700, 36), C_INK);
+    });
+  box(0, rt + rh, W, 2, C_LINE);
+
+  // ---------- เนื้อหา: ซ้าย = บริบทการประชุม (พื้นอ่อน), ขวา = ตารางงาน
+  var bt = rt + rh + 2;
+  box(0, bt, IMG_LEFT, totalH - bt, soft);
+  box(IMG_LEFT - 2, bt, 2, totalH - bt, '#e3e8f0');
+
+  function heading(x, w, top, label, badge) {
+    var f = F(700, 34), c = top + 23;
+    text(label, x, c, f, th.main);
+    if (badge) {
+      var bf = F(700, 22), bw = width(badge, bf) + 30, bx = x + width(label, f) + 14;
+      round(bx, c - 18, bw, 36, 18, th.main);
+      text(badge, bx + bw / 2, c + 1, bf, '#ffffff', 'center');
+    }
+    box(x, top + 58, w, 4, th.main);
+    return top + 82;
+  }
+
+  var LX = X, LW = IMG_LEFT - 50 - X, fBody = F(400, 28), LH = 43;
+  function list(top, rows, numbered) {
+    if (!rows.length) {
+      text('• ไม่มี', LX, top + LH / 2, fBody, C_MUTE);
+      return top + LH;
+    }
+    var yy = top;
+    rows.forEach(function (t, i) {
+      var pre = numbered ? (i + 1) + '. ' : '• ';
+      var pf = numbered ? F(700, 28) : fBody;
+      var pw = width(pre, pf);
+      var lines = wrap(t, fBody, LW - pw, LW);
+      text(pre, LX, yy + LH / 2, pf, C_INK);
+      lines.forEach(function (ln, j) { text(ln, j ? LX : LX + pw, yy + LH / 2 + j * LH, fBody, C_INK); });
+      yy += lines.length * LH + 8;
+    });
+    return yy - 8;
+  }
+
+  var ly = heading(LX, LW, bt + 43, 'ผู้เข้าร่วมประชุม', String(m.attendees.length));
+  var fChip = F(400, 26), cx = LX, cy = ly;
+  m.attendees.forEach(function (n) {
+    var cw = Math.min(width(n, fChip) + 36, LW);
+    if (cx > LX && cx + cw > LX + LW) { cx = LX; cy += 63; }
+    var isChair = n === m.chair;
+    round(cx, cy, cw, 52, 8, isChair ? tint : '#ffffff', isChair ? th.main : '#d9e0ea');
+    text(fit(n, fChip, cw - 36), cx + 18, cy + 26, fChip, isChair ? th.main : C_INK);
+    cx += cw + 10;
+  });
+  if (m.attendees.length) ly = cy + 52;
+  if (m.absentees.length) {
+    var abs = wrap('ไม่เข้าร่วม: ' + m.absentees.join(', '), F(400, 24), LW);
+    abs.forEach(function (ln, j) { text(ln, LX, ly + 34 + j * 36, F(400, 24), C_LABEL); });
+    ly += 16 + abs.length * 36;
+  }
+  ly = list(heading(LX, LW, ly + 42, 'วาระการประชุม'), m.agenda, true);
+  ly = list(heading(LX, LW, ly + 42, 'มติที่ประชุม'), m.decisions, false);
+  ly = list(heading(LX, LW, ly + 42, 'ประเด็นค้าง / ความเสี่ยง'), m.issues, false);
+
+  var RX = IMG_LEFT + 50, RW = R - RX;
+  var xNum = RX + 30, xTask = RX + 95, xOwner = R - 430, xDue = R - 192;
+  var taskW = xOwner - xTask - 50, ownW = xDue - xOwner - 20;
+  var ry = heading(RX, RW, bt + 43, 'สิ่งที่ต้องดำเนินการ', m.items.length + ' รายการ');
+  round(RX, ry, RW, 68, 10, th.main, null, true);
+  [['#', xNum], ['รายละเอียดงาน', xTask], ['ผู้รับผิดชอบ', xOwner], ['กำหนดเสร็จ', xDue]].forEach(function (h) {
+    text(h[0], h[1], ry + 34, F(700, 24), '#ffffff');
+  });
+  ry += 68;
+
+  var fTask = F(400, 28), fNo = F(700, 30), fOwn = F(600, 27), fDue = F(700, 27);
+  var fNoteL = F(600, 22), fNote = F(400, 22), noteLabel = 'หมายเหตุ: ';
+  if (!m.items.length) {
+    text('ไม่มีงานที่ต้องติดตามจากการประชุมนี้', xTask, ry + 43, fTask, C_MUTE);
+    box(RX, ry + 85, RW, 1, '#e6ebf2');
+    ry += 86;
+  }
+  m.items.forEach(function (it, i) {
+    var lines = wrap(it.task, fTask, taskW);
+    var nlw = width(noteLabel, fNoteL);
+    var notes = it.need ? wrap(it.need, fNote, taskW - nlw, taskW) : [];
+    var owners = wrap(it.owner, fOwn, ownW).slice(0, 2);
+    var h = Math.max(18 + lines.length * 42 + (notes.length ? 8 + notes.length * 34 : 0),
+                     18 + owners.length * 40) + 26;
+    if (i % 2) box(RX, ry, RW, h, tint);
+    box(RX, ry + h - 1, RW, 1, '#e6ebf2');
+    var c1 = ry + 39;
+    text(String(i + 1), xNum, c1, fNo, th.main);
+    lines.forEach(function (ln, j) { text(ln, xTask, c1 + j * 42, fTask, C_INK); });
+    if (notes.length) {
+      var ny = ry + 18 + lines.length * 42 + 8 + 17;
+      text(noteLabel, xTask, ny, fNoteL, '#374151');
+      notes.forEach(function (ln, j) { text(ln, j ? xTask : xTask + nlw, ny + j * 34, fNote, '#6b7280'); });
+    }
+    owners.forEach(function (ln, j) { text(ln, xOwner, c1 + j * 40, fOwn, C_INK); });
+    var dueColor = it.urgency === 'soon' ? C_SOON : it.urgency === 'mid' ? C_MID : th.main;
+    text(it.due || '-', xDue, c1, fDue, dueColor);
+    ry += h;
+  });
+
+  // ---------- ท้ายรูป: นัดครั้งถัดไป · เลขที่ประชุม
+  var ft = Math.max(ly, ry) + 52, fh = 105;
+  box(0, ft, W, fh, footBg);
+  box(0, ft, W, 2, C_LINE);
+  var fl = F(700, 32), label = 'ประชุมครั้งถัดไป';
+  text(label, X, ft + 52, fl, th.main);
+  var next = m.next_date ? m.next_date + (m.next_time ? ' เวลา ' + m.next_time + ' น.' : '') : 'ยังไม่กำหนด';
+  text(next, X + width(label, fl) + 16, ft + 52, F(500, 32), m.next_date ? C_INK : C_MUTE);
+  var stamp = (m.revised_at ? 'ฉบับแก้ไข ' + m.revised_at + '  ·  ' : '') + 'เลขที่ ' + m.meeting_id;
+  text(stamp, R, ft + 52, F(400, 26), C_LABEL, 'right');
+  return ft + fh;
+}
+
+/** วาดรูปแล้วคืนเป็น data URL ของ PNG */
+function renderSummary(m, th) {
+  return imageFontsReady().then(function () {
+    var c = document.createElement('canvas');
+    var ctx = c.getContext('2d');
+    var h = Math.ceil(drawSummary(ctx, m, th, false, 0));
+    // ประชุมยาวผิดปกติ: ย่อทั้งรูปแทนการตัดเนื้อหา เพราะ iPad วาด canvas ใหญ่เกินไม่ได้
+    var s = h > IMG_MAX_H ? IMG_MAX_H / h : 1;
+    c.width = Math.round(IMG_W * s);
+    c.height = Math.round(h * s);
+    ctx = c.getContext('2d');
+    ctx.scale(s, s);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, IMG_W, h);
+    drawSummary(ctx, m, th, true, h);
+    return c.toDataURL('image/png');
+  });
+}
+
+/* ---- เลือกสีและบันทึก ---- */
+
+function renderThemePicker() {
+  var box = el('themes');
+  box.innerHTML = '';
+  THEMES.forEach(function (t) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sw' + (THEME.key === t.key ? ' on' : '');
+    b.title = t.name;
+    b.setAttribute('aria-label', 'สี' + t.name);
+    b.style.background = 'linear-gradient(135deg,' + t.dark + ',' + t.light + ')';
+    b.addEventListener('click', function () { pickTheme(t); });
+    box.appendChild(b);
+  });
+  el('customColor').value = THEME.picked || THEME.main;
+  el('customWrap').classList.toggle('on', THEME.key.indexOf('custom:') === 0);
+  el('themeName').textContent = THEME.name;
+}
+
+function pickTheme(t) {
+  THEME = t;
+  try { localStorage.setItem('mom-theme', JSON.stringify({ key: t.key, picked: t.picked || '' })); } catch (e) {}
+  renderThemePicker();
+  refreshImage();
+}
+
+var CUSTOM_TIMER = null;
+function onCustomColor() {
+  // ตัวเลือกสีส่ง input รัว ๆ ระหว่างลาก รอให้นิ่งก่อนค่อยวาดใหม่
+  var v = el('customColor').value;
+  clearTimeout(CUSTOM_TIMER);
+  CUSTOM_TIMER = setTimeout(function () { pickTheme(themeFromColor(v)); }, 150);
+}
+
+function refreshImage() {
+  if (!RESULT) return;
+  var seq = ++RENDER_SEQ;
+  var holder = el('rImage');
+  if (!RESULT.model) {
+    holder.textContent = '⚠ ไม่ได้รับข้อมูลสำหรับวาดรูป — ใช้ข้อความ LINE ด้านล่างแทนได้';
+    return;
+  }
+  RESULT.dataUrl = '';
+  holder.classList.add('busy');
+  if (!holder.querySelector('img')) holder.innerHTML = '<div class="hint">กำลังวาดรูป…</div>';
+  updateSaveState();
+  renderSummary(RESULT.model, THEME).then(function (url) {
+    if (seq !== RENDER_SEQ) return;
+    RESULT.dataUrl = url;
+    holder.classList.remove('busy');
+    holder.innerHTML = '<img class="shot" alt="สรุปการประชุม" src="' + escAttr(url) + '">';
+    updateSaveState();
+  }).catch(function (e) {
+    if (seq !== RENDER_SEQ) return;
+    holder.classList.remove('busy');
+    holder.textContent = '⚠ วาดรูปไม่สำเร็จ: ' + (e && e.message || e) + ' — ใช้ข้อความ LINE ด้านล่างแทนได้';
+  });
+}
+
+function hasSavedImage() {
+  return !!RESULT && Object.keys(RESULT.savedKeys).length > 0;
+}
+
+function updateSaveState() {
+  var btn = el('bSaveImg');
+  var savedThis = !!RESULT && !!RESULT.savedKeys[THEME.key];
+  btn.disabled = !RESULT || !RESULT.dataUrl || savedThis || !!RESULT.saving;
+  btn.textContent = RESULT && RESULT.saving ? 'กำลังบันทึก…'
+    : savedThis ? '✓ บันทึกสีนี้แล้ว'
+    : hasSavedImage() ? 'บันทึกสีนี้ด้วย (เพิ่มอีกไฟล์)'
+    : 'บันทึกรูปลง Drive';
+}
+
+function saveImage() {
+  if (!RESULT || !RESULT.dataUrl) return;
+  var key = THEME.key;
+  RESULT.saving = true;
+  updateSaveState();
+  google.script.run
+    .withSuccessHandler(function (res) {
+      RESULT.saving = false;
+      RESULT.savedKeys[key] = true;
+      el('rSaved').innerHTML = '✓ บันทึกลง Drive แล้ว · <a href="' + escAttr(res.url) +
+        '" target="_blank" rel="noopener">เปิดใน Drive</a><br>' + escAttr(res.name);
+      updateSaveState();
+    })
+    .withFailureHandler(function (e) {
+      RESULT.saving = false;
+      el('rSaved').textContent = '⚠ บันทึกไม่สำเร็จ: ' + cleanMessage((e && e.message) || e);
+      updateSaveState();
+    })
+    .webSaveImage({ meeting_id: RESULT.meeting_id, data: RESULT.dataUrl });
 }
 
 function copyLine() {
@@ -894,6 +1366,9 @@ function askNewMeeting() {
   var h = ['เริ่มประชุมใหม่และล้างฟอร์ม'];
   if (MEETING_ID) {
     h.push('ประชุม <b>' + MEETING_ID + '</b> ที่ทำอยู่ถูกบันทึกไว้ในชีตแล้ว จะไม่ถูกลบ');
+  }
+  if (RESULT && RESULT.dataUrl && !hasSavedImage()) {
+    h.push('⚠ <b>รูปของประชุมที่เพิ่งปิดยังไม่ได้บันทึกลง Drive</b> — ถ้าเซฟลงเครื่องแล้วก็ไม่เป็นไร');
   }
   h.push('ยืนยันหรือไม่');
   showConfirm(h.join('<br>'), doNewMeeting);
@@ -1014,6 +1489,7 @@ function init(data) {
   // เรียกซ้ำได้ (ปุ่มเริ่มประชุมใหม่ใช้ฟังก์ชันนี้) จึงต้องล้างของเดิมก่อนเสมอ
   el('rows').innerHTML = '';
   el('result').classList.remove('open');
+  RESULT = null;
   hideConfirm();
   toggleAddPerson(false);
   el('addPersonMsg').textContent = '';

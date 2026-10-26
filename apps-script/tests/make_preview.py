@@ -29,6 +29,20 @@ var FAKE_PEOPLE = [
   { name: 'Kanya Phromma', department: 'IT' }, { name: 'Lamai Srisuk', department: 'WH' },
   { name: 'Manop Inthong', department: 'Plant Manager' }, { name: 'Guest', department: '' }
 ];
+var FAKE_IMAGE = {
+  title: 'ทบทวนผล Elemental Impurity', date: '17 ก.ย. 2026', time: '10:00–11:30', location: 'ห้องประชุม 12502',
+  chair: 'Anong S.', note_taker: 'Boonsri C.',
+  attendees: ['Anong S.', 'Boonsri C.', 'Chanida R.', 'Duangjai M.', 'Guest'], absentees: [],
+  agenda: ['ทบทวนงานค้างจากครั้งก่อน', 'ผลตรวจ ICP-MS batch 2609'],
+  decisions: ['อนุมัติสั่งซื้อคอลัมน์ HPLC ล็อตใหม่'], issues: [],
+  next_date: '24 ก.ย. 2026', next_time: '10:00', meeting_id: 'MOM-2026-001', revised_at: '',
+  items: [
+    { task: 'ส่งใบเสนอราคาคอลัมน์ HPLC ให้ฝ่ายจัดซื้อ', owner: 'Boonsri C.', due: '30 ก.ย. 2026', urgency: 'soon', need: 'รออนุมัติงบ' },
+    { task: 'สรุปผล OOS ของ batch 2609 พร้อมแนบ chromatogram', owner: 'Chanida R.', due: '24 ต.ค. 2026', urgency: 'mid', need: '' },
+    { task: 'ทบทวน SOP การสอบเทียบเครื่องชั่งประจำปี', owner: 'Duangjai M.', due: '30 พ.ย. 2026', urgency: 'later', need: '' }
+  ]
+};
+
 // google.script.run ของจริงคืนอ็อบเจ็กต์ใหม่ทุกครั้งที่เข้าถึง ทำให้เรียกหลายคำสั่งพร้อมกันได้
 // สตับจึงต้องใช้ getter ไม่งั้น handler ของคำสั่งที่เรียกทีหลังจะไปทับของคำสั่งแรก
 var google = { script: { get run() { return makeApi(); } } };
@@ -116,10 +130,16 @@ function makeApi() {
         h.s({
           ok: true, meeting_id: 'MOM-2026-001', errors: [], warnings: [],
           already_closed: false, closed_at: '17 ก.ย. 2026 11:30',
-          image_url: 'https://example.com/fake.png', image_name: 'MOM-2026-001_20260917-1130.png',
-          image_data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAACbklEQVR4nO3doVFFARAEwZcGEoEgPFIksf3mIsBQA921AZwZfc/b17eZRff8+gVm9uMJ2Cw8AZuFJ2Cz8ARsFt4zIEvAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iA4R8H/P7xafY3tiABm90WJGCz24IEbHZbkIDNbgsSsNltQQI2uy1IwGa3BQnY7LYgAZvdFiRgs9uCBGx2W5CAzW4LErDZbUECNrstSMBmtwUJ2Oy2IAGb3RYkYLPbggRsdluQgM1uCxKw2W1BAja7LUjAZrcFCdjstiABm90WJGCz24IEbHZbkIDNbgvynRDCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCs6wVoiKWJ9pJJ6gAAAABJRU5ErkJggg==',
-          line_text: '📋 สรุปประชุม: ทดสอบระบบ\\n🗓 8 ก.ย. 2026\\n\\n📌 งานที่ต้องทำ (1)\\n1. สมชาย — ทดสอบปุ่มปิดประชุม · ครบ 10 ก.ย. 2026'
+          image: FAKE_IMAGE,
+          line_text: '📋 สรุปประชุม: ทดสอบระบบ\\n🗓 8 ก.ย. 2026\\n\\n📌 งานที่ต้องทำ (1)\\n1. Anong S. — ทดสอบ · ครบ 10 ก.ย. 2026'
         });
+      });
+    },
+
+    webSaveImage: function (p) {
+      CALLS.push('webSaveImage:' + p.meeting_id + ':' + String(p.data).slice(0, 22) + ':' + p.data.length);
+      later(function () {
+        h.s({ url: 'https://drive.google.com/file/d/fake/view', name: p.meeting_id + '_20260917-113000.png' });
       });
     }
   };

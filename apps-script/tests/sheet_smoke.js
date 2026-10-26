@@ -26,6 +26,11 @@ const MEET_HEADERS = ['meeting_id', 'title', 'date', 'start_time', 'end_time', '
 const ITEM_HEADERS = ['item_id', 'meeting_id', 'task', 'owner', 'due_date', 'priority', 'status', 'note'];
 
 let lockHeld = false;
+const FAKE_FOLDER = {
+  files: [],
+  getId() { return 'folder-1'; },
+  createFile(blob) { this.files.push(blob); return { getUrl: () => 'https://drive.example/' + blob.name }; }
+};
 const lockLog = [];
 
 function makeSandbox(ss) {
@@ -55,7 +60,15 @@ function makeSandbox(ss) {
           .replace(/mm/g, p(d.getMinutes())).replace(/ss/g, p(d.getSeconds()))
           .replace(/ /g, '');
       },
-      base64Encode: () => 'ZmFrZQ=='
+      base64Encode: () => 'ZmFrZQ==',
+      // Apps Script คืน byte แบบมีเครื่องหมาย (-128..127) ไม่ใช่ 0..255 — ต้องจำลองให้เหมือน
+      base64Decode: (b64) => Array.from(Buffer.from(b64, 'base64')).map((x) => (x > 127 ? x - 256 : x)),
+      newBlob: (bytes, type, name) => ({ bytes, type, name })
+    },
+    DriveApp: {
+      getFolderById: () => FAKE_FOLDER,
+      getFoldersByName: () => ({ hasNext: () => true, next: () => FAKE_FOLDER }),
+      createFolder: () => FAKE_FOLDER
     },
     LockService: {
       getDocumentLock: () => ({
@@ -591,6 +604,52 @@ suite('testTidyPeople', function () {
   sb.webInit();
   check('เรียงแล้วเปิดซ้ำ ไม่เขียนชีตซ้ำ', writesBefore > 0 && sh.writes.length === writesBefore,
     'writes ' + writesBefore + ' -> ' + sh.writes.length);
+});
+
+suite('testSaveImage', function () {
+  FAKE_FOLDER.files.length = 0;
+  const ss = freshSheet([meetingRow('MOM-2026-004', 'ประชุมทดสอบ', 'sent', 'https://old')]);
+  const sb = makeSandbox(ss);
+  // PNG จริงขนาด 1x1 จุด
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const res = sb.webSaveImage({ meeting_id: 'MOM-2026-004', data: png });
+  const row = dumpSheet(ss, 'meetings')[1];
+  check('บันทึกรูป -> ได้ไฟล์ PNG ในโฟลเดอร์ และจดลิงก์ล่าสุดในชีต',
+    FAKE_FOLDER.files.length === 1 && FAKE_FOLDER.files[0].type === 'image/png' &&
+    /^MOM-2026-004_\d{8}-\d{6}\.png$/.test(res.name) && row[15] === res.url,
+    JSON.stringify(res) + ' ' + row[15]);
+
+  sb.webSaveImage({ meeting_id: 'MOM-2026-004', data: png });
+  check('บันทึกซ้ำ (เช่นเปลี่ยนสี) ได้ไฟล์ใหม่ ฉบับเก่าไม่ถูกลบ', FAKE_FOLDER.files.length === 2);
+
+  const bad = [];
+  [['ไม่ใช่ data URL', 'hello'],
+   ['ไม่ใช่ PNG แม้ขึ้นต้นถูก', 'data:image/png;base64,' + Buffer.from('GIF89a-not-a-png').toString('base64')],
+   ['ชนิดไฟล์อื่น', 'data:image/svg+xml;base64,PHN2Zz4='],
+   ['ไม่มีประชุมนี้', null]].forEach(([why, data]) => {
+    try {
+      sb.webSaveImage(data === null ? { meeting_id: 'MOM-9999-999', data: png } : { meeting_id: 'MOM-2026-004', data });
+      bad.push(why + ': ผ่าน (ไม่ควร)');
+    } catch (e) { /* ถูกต้อง: ต้องปฏิเสธ */ }
+  });
+  check('ปฏิเสธข้อมูลที่ไม่ใช่ PNG และประชุมที่ไม่มีอยู่ โดยไม่สร้างไฟล์', bad.length === 0 && FAKE_FOLDER.files.length === 2,
+    bad.join(', '));
+});
+
+suite('testFinishReturnsImageModel', function () {
+  const ss = freshSheet();
+  const sb = makeSandbox(ss);
+  const res = sb.webFinish({
+    meeting_id: '', title: 'ประชุมทดสอบ', date: '2026-10-26', start_time: '14:10', end_time: '16:05',
+    location: 'ห้อง A', chair: 'สมชาย', note_taker: 'สุดา', attendees: ['สมชาย', 'สุดา'],
+    agenda: 'ทบทวนงานค้าง', decisions: 'อนุมัติแผนงาน', open_issues: '', next_meeting_at: '2026-11-26T14:00',
+    items: [{ task: 'ทำรายงานสรุป', owner: 'สมชาย', due_date: '2026-11-19', priority: 'High', note: '' }]
+  });
+  check('ปิดประชุม -> ได้ข้อมูลสำหรับวาดรูปกลับมา ไม่สร้างรูปที่เซิร์ฟเวอร์',
+    res.ok && res.image && res.image.title === 'ประชุมทดสอบ' && res.image.items.length === 1 &&
+    res.image.items[0].urgency === 'soon' && res.image.next_time === '14:00' && !res.image_url &&
+    dumpSheet(ss, 'meetings')[1][13] === 'sent',
+    JSON.stringify(res).slice(0, 300));
 });
 
 /* ---------------------------------------------------- สรุปผล */

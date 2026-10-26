@@ -51,14 +51,13 @@ function webPreview(p) {
 }
 
 /**
- * ขั้นที่ 2: ปิดประชุม แล้วสร้างรูปสรุปสำหรับให้ประธานรับรองและส่งเข้ากลุ่ม
+ * ขั้นที่ 2: ปิดประชุม แล้วส่งข้อมูลสำหรับวาดรูปสรุปกลับไป
  *
- * ระบบไม่ส่งอีเมลแล้ว — รูปเป็นหลักฐานเดียวของมติ จึงประทับเวลาปิดประชุมครั้งแรกลงชีต
- * (คอลัมน์ status = sent / sent_at) และไม่เขียนทับเวลานั้นอีก ถ้าแก้แล้วกดปิดซ้ำ
- * รูปใหม่จะบอกทั้งเวลาปิดครั้งแรกและเวลาที่ออกรูปฉบับนี้ คนดูจะรู้ว่ามีการแก้ภายหลัง
+ * รูปเป็นหลักฐานของมติ จึงประทับเวลาปิดประชุมครั้งแรกลงชีต (status = sent / sent_at)
+ * และไม่เขียนทับเวลานั้นอีก ถ้าแก้แล้วกดปิดซ้ำ รูปใหม่จะติดป้าย "ฉบับแก้ไข"
  *
- *  - ช่วงที่ถือล็อก = บันทึก + ตรวจ + ประทับเวลาปิด ต้องเป็นก้อนเดียวกัน
- *  - ช่วงที่ไม่ถือล็อก = สร้างรูป ซึ่งใช้เวลา 10–20 วินาที
+ * ตัวรูปวาดในเบราว์เซอร์ (ผู้ใช้เลือกสีก่อนแล้วค่อยกดบันทึกด้วย webSaveImage)
+ * ฟังก์ชันนี้จึงจบเร็ว ไม่มีงานช้าค้างในล็อก
  */
 function webFinish(p) {
   return guarded_('webFinish', function () {
@@ -85,22 +84,25 @@ function webFinish(p) {
   var meeting = findMeeting_(prepared.meeting_id);
   var items = getItems_(prepared.meeting_id);
   prepared.closed_at = fmtDateTime_(meeting.sent_at);
-
-  try {
-    var img = buildMeetingImage_(meeting, items);
-    withDocumentLock_(function () {
-      setCell_(SHEET.MEETINGS, meeting._row, 'image_url', img.url);
-    });
-    prepared.image_url = img.url;
-    prepared.image_name = img.name;
-    prepared.image_data = 'data:image/png;base64,' + img.base64;
-  } catch (e) {
-    // รูปพังไม่ควรทำให้ทั้งขั้นตอนล้ม ประชุมถูกปิดและบันทึกไว้แล้ว กดปิดซ้ำเพื่อสร้างรูปใหม่ได้
-    prepared.image_error = String(e.message || e);
-  }
-
+  prepared.image = imageModel_(meeting, items);
   prepared.line_text = buildLineText_(meeting, items);
   return prepared;
+  });
+}
+
+/**
+ * เก็บรูปสรุปที่วาดในเบราว์เซอร์ลง Drive แล้วจดลิงก์ล่าสุดไว้ในชีต
+ * เรียกเมื่อผู้ใช้เลือกสีแล้วกดบันทึก — บันทึกซ้ำด้วยสีอื่นได้ไฟล์ใหม่ ฉบับเก่าไม่ถูกลบ
+ */
+function webSaveImage(p) {
+  return guarded_('webSaveImage', function () {
+  assertAllowed_();
+  var meeting = findMeeting_(p && p.meeting_id);
+  var saved = savePng_(meeting.meeting_id, p && p.data);
+  withDocumentLock_(function () {
+    setCell_(SHEET.MEETINGS, meeting._row, 'image_url', saved.url);
+  });
+  return saved;
   });
 }
 
