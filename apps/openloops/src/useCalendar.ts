@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { currentToken, disconnect as revokeToken, fetchBusy, loadGis, requestToken } from './calendarClient'
 import { clearCalendarBusy, saveCalendarBusy, saveSettings } from './db'
 import {
@@ -31,7 +31,10 @@ export function useCalendar(settings: PlannerSettings, ready: boolean, today: Da
   const [error, setError] = useState<string | null>(null)
   const [hasToken, setHasToken] = useState(() => tokenValid(currentToken(), Date.now()))
   const latest = useRef({ settings, today })
-  latest.current = { settings, today }
+  // อัปเดตหลัง render ทุกครั้ง เพราะห้ามแก้ ref ระหว่าง render — ที่อ่านค่านี้อยู่หลัง commit ทั้งหมด (effect, event, หลัง await)
+  useLayoutEffect(() => {
+    latest.current = { settings, today }
+  })
   const running = useRef(false)
 
   // โหลดสคริปต์ของ Google ไว้ก่อน ตอนกดจะได้เปิดหน้าต่างขอสิทธิ์ได้ทันที
@@ -111,7 +114,8 @@ export function useCalendar(settings: PlannerSettings, ready: boolean, today: Da
     if (hours === firstHours.current) return
     firstHours.current = hours
     const token = currentToken()
-    if (settings.calendarEnabled && tokenValid(token, Date.now())) void run(async () => token!)
+    // อ่านจาก ref เพราะตั้งใจให้ effect นี้ทำงานเฉพาะตอนเวลางานเปลี่ยน การเปิด/ปิดปฏิทินมี effect ข้างบนดูแลแล้ว
+    if (latest.current.settings.calendarEnabled && tokenValid(token, Date.now())) void run(async () => token!)
   }, [hours])
 
   return { syncing, error, hasToken, connect, disconnect }

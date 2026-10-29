@@ -5,12 +5,14 @@ import { remainingMinutes, suggestPostpone, type DayLoad, type PlannerSettings }
 import { WEEKDAY_SHORT, formatMinutes, withDay, type DateKey } from '../domain/dates'
 import { formatClock } from '../domain/nudges'
 import type { Loop } from '../domain/loop'
-import { Chips, type ChipOption } from './Chips'
+import { Chips } from './Chips'
 import { Icon } from './Icon'
 import { AiSettings } from './AiSettings'
-import { CalendarSettings, syncedText } from './CalendarSettings'
+import { CalendarSettings } from './CalendarSettings'
 import { DesktopSettings } from './DesktopSettings'
 import { NotifySettings } from './NotifySettings'
+import { meetingLabel, syncedText } from './labels'
+import { BUFFERS, MEETINGS, WORK_HOURS } from './options'
 import type { CalendarControls } from '../useCalendar'
 import { isDesktop } from '../desktop'
 
@@ -38,11 +40,6 @@ const minutesOf = (iso: string) => {
   return d.getHours() * 60 + d.getMinutes()
 }
 
-const hours = (h: number[]) => h.map((x) => ({ value: x * 60, label: formatMinutes(x * 60) }))
-
-export const MEETINGS: ChipOption<number>[] = [{ value: 0, label: 'ไม่มี' }, ...hours([0.5, 1, 1.5, 2, 3, 4])]
-const WORK_HOURS: ChipOption<number>[] = hours([6, 7, 8, 9, 10])
-const BUFFERS: ChipOption<number>[] = [{ value: 0, label: 'ไม่เผื่อ' }, ...hours([0.5, 1, 1.5, 2])]
 /** เรียงจันทร์ก่อน ตามสัปดาห์ทำงาน */
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]
 
@@ -61,11 +58,6 @@ function message(load: DayLoad, hasTodayLoops: boolean): string {
         ? `วันนี้เป็นวันหยุด มีงานค้างอยู่ ${formatMinutes(load.plannedMinutes)} ไม่ต้องรีบ`
         : 'วันนี้เป็นวันหยุดตามที่ตั้งไว้'
   }
-}
-
-/** ป้ายของปุ่มธุระที่กดเอง: ถ้าวันนั้นมีข้อมูลปฏิทิน ปุ่มนี้คือธุระที่ไม่อยู่ในปฏิทิน จะได้ไม่นับซ้ำ */
-export function meetingLabel(load: DayLoad): string {
-  return load.calendarMinutes !== null ? 'ธุระอื่นนอกปฏิทิน' : 'ประชุมหรือธุระ'
 }
 
 /** แถบเวลาของวัน: ปฏิทิน, ธุระ, เผื่อ, งานที่วาง และส่วนที่เกินเวลาเลิกงาน */
@@ -139,6 +131,8 @@ export function TodayPanel({
   const text = message(load, hasTodayLoops)
   const suggestions = load.tone === 'over' ? suggestPostpone(load.counted, -load.diffMinutes, today) : []
   const suggestedMinutes = suggestions.reduce((sum, l) => sum + (remainingMinutes(l) ?? 0), 0)
+  // eslint-disable-next-line react-hooks/purity -- ต้องเทียบกับเวลาปัจจุบันทุกครั้งที่ render; แอปไม่ได้ใช้ React Compiler จึงไม่มีการ cache ค่านี้
+  const calendarStale = isStale(settings.calendarSyncedAt, Date.now())
 
   return (
     <section className={`today-panel tone-${load.tone}`} aria-labelledby={`${ids}-h`}>
@@ -223,7 +217,7 @@ export function TodayPanel({
             {calendar.syncing
               ? 'กำลังซิงก์'
               : settings.calendarSyncedAt
-                ? `ซิงก์ล่าสุด ${syncedText(settings.calendarSyncedAt)}${isStale(settings.calendarSyncedAt, Date.now()) ? ' · ข้อมูลเก่าเกิน 1 วัน' : ''}`
+                ? `ซิงก์ล่าสุด ${syncedText(settings.calendarSyncedAt)}${calendarStale ? ' · ข้อมูลเก่าเกิน 1 วัน' : ''}`
                 : 'ยังไม่ได้ซิงก์'}{' '}
             {!calendar.syncing && (
               <button type="button" className="link-btn" onClick={calendar.connect}>

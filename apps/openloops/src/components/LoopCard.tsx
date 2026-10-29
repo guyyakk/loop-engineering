@@ -32,6 +32,7 @@ import {
 import { FOLLOW_UP_GAP, addWorkdays, followUpMessage, loopFlags, markFollowedUp, type LoopFlags } from '../domain/nudges'
 import { Chips, type ChipOption } from './Chips'
 import { Icon } from './Icon'
+import { rolloverLabel } from './labels'
 import { ESTIMATE_OPTIONS } from './options'
 
 interface Props {
@@ -146,15 +147,6 @@ function FollowUp({
 }
 
 const STATUSES: LoopStatus[] = ['active', 'waiting', 'blocked', 'done', 'dropped']
-
-/** "ยกมาจากเมื่อวาน" สำหรับการยกครั้งแรกของวันนี้ ไม่เช่นนั้นบอกจำนวนครั้งที่เลื่อน */
-export function rolloverLabel(loop: Loop, today: DateKey): string | null {
-  if (loop.rolloverCount === 0) return null
-  if (loop.rolloverCount === 1 && loop.carriedOn === today) {
-    return loop.carriedFrom ? withDay('ยกมาจาก', loop.carriedFrom, today) : 'ยกมาจากวันก่อน'
-  }
-  return `เลื่อนมา ${loop.rolloverCount} ครั้ง`
-}
 
 /** วันที่เลือกได้: วันนี้ถึงอาทิตย์นี้ และจันทร์หน้า ตามด้วยกองงาน */
 function planOptions(today: DateKey): ChipOption<PlanValue>[] {

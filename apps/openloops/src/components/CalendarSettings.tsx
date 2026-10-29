@@ -1,20 +1,13 @@
 import { useId, useState } from 'react'
 import { isStale, validateClientId } from '../domain/calendar'
 import type { PlannerSettings } from '../domain/capacity'
-import { formatClock } from '../domain/nudges'
 import type { CalendarControls } from '../useCalendar'
+import { syncedText } from './labels'
 
 interface Props {
   settings: PlannerSettings
   onSettingsChange: (settings: PlannerSettings) => void
   calendar: CalendarControls
-}
-
-export function syncedText(iso: string): string {
-  const d = new Date(iso)
-  const time = formatClock(d.getHours() * 60 + d.getMinutes())
-  const sameDay = new Date().toDateString() === d.toDateString()
-  return sameDay ? `วันนี้ ${time}` : `${d.getDate()}/${d.getMonth() + 1} ${time}`
 }
 
 const CONSOLE = 'https://console.cloud.google.com'
@@ -26,6 +19,7 @@ export function CalendarSettings({ settings, onSettingsChange, calendar }: Props
   const [draft, setDraft] = useState(settings.googleClientId ?? '')
   const [draftError, setDraftError] = useState<string | null>(null)
   const enabled = settings.calendarEnabled
+  // eslint-disable-next-line react-hooks/purity -- ต้องเทียบกับเวลาปัจจุบันทุกครั้งที่ render; แอปไม่ได้ใช้ React Compiler จึงไม่มีการ cache ค่านี้
   const stale = isStale(settings.calendarSyncedAt, Date.now())
 
   function saveClientId() {

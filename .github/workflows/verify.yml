@@ -30,6 +30,9 @@ jobs:
       - name: Typecheck
         working-directory: apps/openloops
         run: npm run typecheck
+      - name: Lint
+        working-directory: apps/openloops
+        run: npm run lint
       - name: Test
         working-directory: apps/openloops
         run: npm test

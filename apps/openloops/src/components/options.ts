@@ -1,3 +1,4 @@
+import { formatMinutes } from '../domain/dates'
 import { ENERGY_LABEL, HORIZON_LABEL, type Energy, type Horizon } from '../domain/loop'
 import type { ChipOption } from './Chips'
 
@@ -20,3 +21,9 @@ export const ENERGY_OPTIONS: ChipOption<Energy | null>[] = [
   { value: 'deep', label: ENERGY_LABEL.deep },
   { value: 'shallow', label: ENERGY_LABEL.shallow },
 ]
+
+const hours = (h: number[]) => h.map((x) => ({ value: x * 60, label: formatMinutes(x * 60) }))
+
+export const MEETINGS: ChipOption<number>[] = [{ value: 0, label: 'ไม่มี' }, ...hours([0.5, 1, 1.5, 2, 3, 4])]
+export const WORK_HOURS: ChipOption<number>[] = hours([6, 7, 8, 9, 10])
+export const BUFFERS: ChipOption<number>[] = [{ value: 0, label: 'ไม่เผื่อ' }, ...hours([0.5, 1, 1.5, 2])]

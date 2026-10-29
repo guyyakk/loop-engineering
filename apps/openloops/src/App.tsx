@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { makeAssist } from './aiClient'
 import { CaptureForm } from './components/CaptureForm'
 import { DataPage, type ImportMode } from './components/DataPage'
@@ -213,8 +213,11 @@ export function App() {
   }, [today, workdaysKey])
 
   // ค่าล่าสุดสำหรับตัวจับเวลาแจ้งเตือน จะได้ไม่ต้องตั้งเวลาใหม่ทุกครั้งที่ข้อมูลเปลี่ยน
+  // (อัปเดตหลัง render ทุกครั้ง เพราะห้ามแก้ ref ระหว่าง render — ตัวจับเวลาอ่านค่าหลัง commit อยู่แล้ว)
   const latest = useRef({ settings, load, nudges, openToday: groups.today.length })
-  latest.current = { settings, load, nudges, openToday: groups.today.length }
+  useLayoutEffect(() => {
+    latest.current = { settings, load, nudges, openToday: groups.today.length }
+  })
   const loopsReady = loops !== undefined
   const notifyOn = storedSettings?.notify === true
 

@@ -15,8 +15,10 @@ import { progress, type Loop, type PlanValue } from '../domain/loop'
 import { loopFlags } from '../domain/nudges'
 import { Chips } from './Chips'
 import { Icon } from './Icon'
-import { Dots, FlagBadges, rolloverLabel } from './LoopCard'
-import { CapacityBar, MEETINGS, meetingLabel } from './TodayPanel'
+import { meetingLabel, rolloverLabel } from './labels'
+import { Dots, FlagBadges } from './LoopCard'
+import { MEETINGS } from './options'
+import { CapacityBar } from './TodayPanel'
 
 interface Props {
   plan: WeekPlan
