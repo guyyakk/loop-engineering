@@ -11,7 +11,17 @@
 CI ตรวจว่ารายการนี้ตรงกับ spec ทั้งสองทาง (`node scripts/check-docs.mjs`): ถ้าติ๊กที่นี่แล้วลืมติ๊กใน spec หรือกลับกัน CI จะไม่ผ่านและบอกว่าข้อไหน — ข้อใหม่ต้องมีรหัสเกณฑ์ (เช่น **S4-AC4** หรือ **AC3**) และลิงก์ไปที่ spec ต้นทาง
 
 รวบรวมย้อนหลังจาก spec 4–10 เมื่อ 2026-10-29 — ถ้าเคยทดสอบข้อไหนไปแล้วติ๊กได้เลย
-คำสั่งของ OpenLoops รันในโฟลเดอร์ `apps/openloops` ส่วนของ QMS รันใน `apps/qms`
+คำสั่งในหัวข้อ OpenLoops รันในโฟลเดอร์ `apps/openloops` ส่วนหัวข้อ QMS รันใน `apps/qms`
+
+## หลัง push: ผล CI บน GitHub
+
+ทำทุกครั้งที่ push ไป main หรือเปิด PR — เป็นขั้นตอนประจำ ไม่ใช่เกณฑ์ของ spec ใด จึงไม่มีช่องติ๊ก
+
+ก่อน push หลักฐานอยู่ในแถว `CI ในเครื่อง` ของ spec แล้ว (`node scripts/ci-local.mjs` รันทุก job ของ CI บนสำเนาไฟล์ที่จะ commit) ขั้นตอนนี้ยืนยันว่า GitHub ได้ผลเดียวกันบน `ubuntu-latest`
+
+1. เปิดแท็บ Actions ของ repo บน GitHub (หรือ `gh run list --limit 5` แล้ว `gh run view <เลข run>`) ดู run ของ commit ที่เพิ่ง push — ทุก job ต้องผ่าน; GitHub ส่งอีเมลหาคนที่ push เมื่อ run ไม่ผ่าน
+2. ผ่าน: ไม่ต้องแก้ spec
+3. ไม่ผ่านทั้งที่ `CI ในเครื่อง` ผ่าน: จด job, ขั้น และเลข run เป็นแถวใหม่ใน [RETRO.md](RETRO.md) แล้วเปิด spec แก้ — ถ้าปรับ `scripts/ci-local.mjs` ให้จับกรณีนั้นในเครื่องได้ ให้ทำใน spec นั้นด้วย
 
 ## OpenLoops บน browser (Chrome หรือ Edge)
 

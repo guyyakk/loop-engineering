@@ -5,6 +5,10 @@ name: Verify
 #
 # เมื่อ repo นี้เริ่มมีโค้ดจริงแล้ว ให้เลือก/แก้ไข block ด้านล่างตามเทคโนโลยีที่ใช้
 # (ดูตารางใน docs/LOOP_WORKFLOW.md หัวข้อ "3) Verify") แล้วลบ block ที่ไม่ใช้ทิ้ง
+#
+# ก่อน push รันทุก job ในไฟล์นี้ในเครื่องด้วย node scripts/ci-local.mjs (หลักฐานแถว "CI ในเครื่อง" ของ spec)
+# ci-local อ่านได้เฉพาะรูปแบบ YAML, key และ action ที่ไฟล์นี้ใช้อยู่ — ถ้าเพิ่มอย่างอื่น (เช่น run: |, if:, env:)
+# ขั้น "Test CI local runner" ใน job docs จะไม่ผ่านจนกว่าจะเพิ่มใน scripts/ci-local.mjs พร้อม test
 
 on:
   pull_request:
@@ -74,5 +78,7 @@ jobs:
           node-version: 24
       - name: Test docs checker
         run: node --test scripts/check-docs.test.mjs
+      - name: Test CI local runner
+        run: node --test scripts/ci-local.test.mjs
       - name: Check docs
         run: node scripts/check-docs.mjs
