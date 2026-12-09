@@ -44,6 +44,30 @@ jobs:
         working-directory: apps/openloops
         run: npm run build
 
+  # --- apps/qms (Vite + React + TypeScript PWA) — docs/tasks/2026-12-03-qms-1-ncr.md ---
+  qms:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/qms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/qms/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
   # --- กติกาของ Loop Engineering ที่ตรวจด้วยเครื่องได้ (docs/LOOP_WORKFLOW.md) ---
   docs:
     runs-on: ubuntu-latest
