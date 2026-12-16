@@ -34,6 +34,21 @@ CI ตรวจว่ารายการนี้ตรงกับ spec ท�
   - ในโฟลเดอร์ repo รัน `node apps/canslim/bin/canslim.js fetch AAPL MSFT NVDA AMZN GOOGL META AVGO COST --out apps/canslim/data/us.json --html apps/canslim/data/us.html`
   - ควรเห็นข้อ C และ A เป็น ✓ หรือ ✗ (ไม่ใช่ `?`) และรายละเอียดข้อ C ใน HTML บอกวันสิ้นไตรมาสที่เทียบกัน
 
+## MOM (สรุปประชุมผ่าน Web App)
+
+เปิดลิงก์ Web App ของ MOM ที่ใช้อยู่ประจำ (ลิงก์ `/exec`) ด้วยบัญชี Google ของคุณ — วิธีติดตั้งอยู่ใน `apps-script/README.md`
+
+- [ ] **AC5** บันทึกรูปลง Drive บน Web App จริง — [mom-summary-distribution](tasks/2026-09-07-mom-summary-distribution.md)
+  - จดประชุมทดสอบ → "ปิดประชุม & สร้างรูป" → ยืนยัน → เลือกสี → "บันทึกรูปลง Drive"
+  - ควรเห็น "✓ บันทึกลง Drive แล้ว · เปิดใน Drive" และไฟล์ `MOM-…_ปีเดือนวัน-เวลา.png` ในโฟลเดอร์ `MOM images`
+  - ช่อง `image_url` ของประชุมนั้นในชีต `meetings` เป็นลิงก์ไฟล์นี้
+- [ ] **AC6** รูปสรุปบน iPad หน้าตาเดียวกับบนคอม — [mom-summary-distribution](tasks/2026-09-07-mom-summary-distribution.md)
+  - เปิดลิงก์ใน Safari บน iPad → ปิดประชุม → ฟอนต์ไทยตรงกับบนคอม ตัดบรรทัดที่ขอบคำ ไม่ล้นช่อง
+  - เปลี่ยนสีแล้วรูปเปลี่ยนทันที → กดค้างที่รูป → "บันทึกรูปภาพ" ได้
+- [ ] **AC7** ปิดซ้ำหลังแก้ไขไม่ขึ้น "ข้อมูลชนกัน" (ทำหลัง deploy การแก้ 2026-12-16) — [mom-summary-distribution](tasks/2026-09-07-mom-summary-distribution.md)
+  - ปิดประชุมทดสอบ → ไม่ขึ้นกล่อง "ข้อมูลชนกัน" → "กลับไปแก้ไข" → แก้มติ → ปิดอีกครั้ง → ไม่ขึ้นกล่องนี้
+  - เว้นเกิน 5 นาทีก่อนปิดซ้ำ ท้ายรูปมี "ฉบับแก้ไข …"; ช่อง `sent_at` ในชีต `meetings` ยังเป็นเวลาปิดครั้งแรก
+
 ## OpenLoops บน browser (Chrome หรือ Edge)
 
 เตรียม: `npm run build && npm run preview` แล้วเปิด http://localhost:4173
