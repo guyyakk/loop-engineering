@@ -80,7 +80,7 @@ Status: เสร็จ
 
 ## Remaining risk
 
-- ยังไม่เคยรันบน GitHub: ขั้น "Test CI local runner" สร้าง git repo ชั่วคราวและเรียก `bash`, `touch`, `printf` ซึ่ง `ubuntu-latest` มีครบ — ยืนยันตามขั้นตอน "หลัง push" ใน `docs/HUMAN_CHECKS.md`
+- รันบน GitHub แล้ว (ปิดความเสี่ยงข้อนี้ 2026-12-08): run 48068539780 บน `ubuntu-latest` ขั้น "Test CI local runner" ที่สร้าง git repo ชั่วคราวและเรียก `bash`, `touch`, `printf` ผ่าน
 - ความต่างที่เหลือกับ GitHub: Windows กับ ubuntu (binary ที่ npm ติดตั้ง, ระบบไฟล์ไม่สนตัวพิมพ์ — ลิงก์ใน markdown มี check-docs ตรวจตัวพิมพ์อยู่แล้ว), Node รุ่นย่อย, สำเนาไม่มี `.git` (ถ้าวันหน้ามีขั้นที่เรียก git จะไม่ผ่านในเครื่อง), ไฟล์ skip-worktree/sparse checkout ไม่ถูก export
 - ไฟล์ untracked ที่ไม่ถูก ignore ถูกนับว่าจะ commit แบบ `git add -A`: checkout หลักมี 12 ไฟล์แบบนี้ (เช่น `package.json` ที่ root ของ nutrition API) — ถ้ารันจากที่นั่น ผลจะรวมไฟล์เหล่านั้นด้วย
 - ตัวอ่าน YAML ตั้งใจให้แคบ: เพิ่ม `run: |`, `if:`, `env:` หรือ action อื่นใน `verify.yml` เมื่อไหร่ ต้องเพิ่มใน `scripts/ci-local.mjs` พร้อม test ในงานเดียวกัน (CI บังคับผ่าน test ที่อ่าน `verify.yml` จริง)
@@ -91,6 +91,6 @@ None
 
 ## Human decision needed
 
-1. [openloops-11-eslint](2026-10-29-openloops-11-eslint.md) ยัง `กำลังทำ` เพราะ AC3 รอ "CI บน GitHub ผ่าน" และ commit `25d8192` ยังไม่ได้ push — ทางเลือก: push แล้วดูผลตามขั้นตอนหลัง push แล้วปิด spec 11 (แนะนำ เพราะ AC3 เขียนถึง GitHub ตรง ๆ) หรือปรับ AC3 ให้ใช้แถว `CI ในเครื่อง` ตามกติกาใหม่ (ผลวันนี้ขั้น Lint ผ่านแล้ว)
+1. ทำแล้ว 2026-12-08: ผู้ใช้สั่ง push — `25d8192` ขึ้นไปพร้อม `1cc2932` และ GitHub Actions run 48068539780 ผ่านทุกขั้นรวม Lint จึงปิด [openloops-11-eslint](2026-10-29-openloops-11-eslint.md) เป็น `เสร็จ` (เดิม spec 11 ค้าง `กำลังทำ` เพราะ AC3 รอ CI บน GitHub)
 2. แถว RETRO ของ qms-1 ใน branch `claude/qms-development-ede90e` ยังเขียนว่า "ยังไม่ปรับ — รอผู้ใช้ตัดสินใจ" — เมื่อรวมงานนี้แล้วให้เปลี่ยนเป็น "ปรับแล้ว" พร้อมลิงก์มาที่ spec นี้ และให้ qms-1 ใช้แถว `CI ในเครื่อง` แทน `Not run` (ci-local อ่าน job qms ได้แล้ว) — ลองรวมในสำเนา (`git merge-file` กับฐาน `25d8192`): `verify.yml` รวมได้ไม่ชนและ ci-local อ่านผลรวมได้ครบ 3 job; `docs/HUMAN_CHECKS.md` ชน 1 จุดที่บรรทัดบอกโฟลเดอร์ (ใช้บรรทัดของ QMS แล้วเก็บหัวข้อ "หลัง push" ไว้); `docs/RETRO.md` ชน 1 จุดเพราะต่อท้ายตารางทั้งคู่ (เก็บทั้งสองแถว)
-3. push และรวมเข้า main รอคำสั่งผู้ใช้ (ผู้ใช้สั่ง commit แล้วเมื่อ 2026-12-08 บน branch `claude/quirky-archimedes-dc1bca`)
+3. ทำแล้ว 2026-12-08: ผู้ใช้สั่ง commit แล้วรวมเข้า main แบบ fast-forward และ push (`209eaae..1cc2932`)

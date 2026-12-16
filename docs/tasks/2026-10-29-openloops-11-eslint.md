@@ -1,6 +1,6 @@
 # Task: ตั้ง ESLint ให้ OpenLoops
 
-Status: กำลังทำ
+Status: เสร็จ
 
 ## Outcome
 
@@ -22,7 +22,7 @@ Status: กำลังทำ
 
 - [x] AC1 `npm run lint` ใน `apps/openloops` ผ่าน ไม่มีทั้ง error และ warning
 - [x] AC2 typecheck, test และ build ยังผ่านหลังแก้โค้ด (พฤติกรรมไม่เปลี่ยน)
-- [ ] AC3 job `verify` ใน `.github/workflows/verify.yml` มีขั้น Lint และ CI บน GitHub ผ่าน
+- [x] AC3 job `verify` ใน `.github/workflows/verify.yml` มีขั้น Lint และ CI บน GitHub ผ่าน
 - [x] AC4 lint จับปัญหาได้จริง: ใส่การใช้ hook ผิดกติกาในสำเนาแล้ว `npm run lint` ไม่ผ่าน
 - [x] AC5 ทุกกฎที่ปิดหรือบรรทัดที่ข้ามมีเหตุผลกำกับ และอยู่ในรายการของ spec นี้
 
@@ -46,7 +46,7 @@ Status: กำลังทำ
 | --- | --- | --- | --- |
 | AC1 | `npm run lint` | Pass | 0 error 0 warning; รวม `scripts/*.mjs` (globals ของ Node) และ `public/sw-notify.js` (globals ของ service worker) |
 | AC2 | `npm run typecheck && npm test && npm run build` + browser pane บน `vite preview` | Pass | ก่อนแก้: typecheck ผ่าน 18 files/154 tests ผ่าน; หลังแก้: ผลเท่าเดิมและ build ผ่าน; browser pane โหมดละเอียด: แผงวันนี้มีป้าย "ประชุมหรือธุระวันนี้" และชิป 7 ตัวของ `MEETINGS`, ส่วนตั้งค่ามีชิป `WORK_HOURS`/`BUFFERS` และส่วน Google Calendar, บอร์ดสัปดาห์กดหัววันแล้วขึ้นป้าย `meetingLabel` พร้อมชิป, สลับกลับโหมดง่ายได้ |
-| AC3 | diff ของ `verify.yml` + GitHub Actions หลัง push | Not run | ขั้น Lint อยู่ระหว่าง Typecheck กับ Test ใน job `verify` แล้ว; CI บน GitHub รอ push |
+| AC3 | diff ของ `verify.yml` + GitHub Actions run 48068539780 (push `25d8192` พร้อม `1cc2932` เมื่อ 2026-12-08) อ่านผลด้วย `gh run view` | Pass | ขั้น Lint อยู่ระหว่าง Typecheck กับ Test ใน job `verify`; GitHub รันที่ `1cc2932` ซึ่งมี `25d8192` อยู่ และ `apps/` กับขั้นของ job `verify` ไม่เปลี่ยนหลัง `25d8192` — job `verify` (Install, Typecheck, Lint, Test, Build) และ job `docs` ผ่านทุกขั้น |
 | AC4 | ไฟล์ probe ชั่วคราวที่มี `useState` ใน `if` และ `useEffect` ขาด dependency แล้ว `npm run lint` | Pass | 1 error (`rules-of-hooks`) + 1 warning (`exhaustive-deps`), exit 1 — warning ก็ทำให้ไม่ผ่านตามตั้งใจ; ลบ probe แล้ว lint ผ่าน |
 | AC5 | `grep -rn eslint-disable` + อ่าน `eslint.config.js` | Pass | ข้าม 2 บรรทัด (`purity`) และตั้งค่า 1 กฎ (`ignoreRestSiblings`) ตรงกับตารางข้างบน ทุกจุดมีเหตุผลกำกับ |
 

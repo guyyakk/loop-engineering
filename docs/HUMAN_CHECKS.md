@@ -23,6 +23,17 @@ CI ตรวจว่ารายการนี้ตรงกับ spec ท�
 2. ผ่าน: ไม่ต้องแก้ spec
 3. ไม่ผ่านทั้งที่ `CI ในเครื่อง` ผ่าน: จด job, ขั้น และเลข run เป็นแถวใหม่ใน [RETRO.md](RETRO.md) แล้วเปิด spec แก้ — ถ้าปรับ `scripts/ci-local.mjs` ให้จับกรณีนั้นในเครื่องได้ ให้ทำใน spec นั้นด้วย
 
+## CANSLIM prelim
+
+- [ ] **AC6** อ่านรายงาน HTML ของข้อมูลสาธิตได้เข้าใจ — [canslim-prelim](tasks/2026-12-14-canslim-prelim.md)
+  - ในโฟลเดอร์ repo รัน `node apps/canslim/bin/canslim.js --demo --html canslim-demo.html` แล้วเปิด `canslim-demo.html` ใน browser (ไฟล์นี้ถูก ignore ไม่เข้า git)
+  - ควรเห็นตารางเกณฑ์ C A N S L I M ของหุ้นสมมติ `DEMO-*` และกราฟแต่ละตัว: เส้นราคา, แท่งวอลุ่ม, เส้น pivot (เขียว) และ stop loss (แดง) ของตัวที่มีฐาน
+  - ตัดสินว่าอ่านเข้าใจไหม และอยากเห็นอะไรเพิ่มก่อนต่อข้อมูลจริง
+- [ ] **AC7** ดึงข้อมูลจริงพร้อม EPS จาก SEC ด้วยข้อมูลติดต่อของคุณเอง — [canslim-us-data](tasks/2026-12-16-canslim-us-data.md)
+  - คัดลอก `apps/canslim/.env.example` เป็น `apps/canslim/.env` แล้วใส่ชื่อ เว้นวรรค อีเมลของคุณหลัง `SEC_USER_AGENT=` (ไฟล์นี้ไม่ลง git)
+  - ในโฟลเดอร์ repo รัน `node apps/canslim/bin/canslim.js fetch AAPL MSFT NVDA AMZN GOOGL META AVGO COST --out apps/canslim/data/us.json --html apps/canslim/data/us.html`
+  - ควรเห็นข้อ C และ A เป็น ✓ หรือ ✗ (ไม่ใช่ `?`) และรายละเอียดข้อ C ใน HTML บอกวันสิ้นไตรมาสที่เทียบกัน
+
 ## OpenLoops บน browser (Chrome หรือ Edge)
 
 เตรียม: `npm run build && npm run preview` แล้วเปิด http://localhost:4173
