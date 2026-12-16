@@ -31,3 +31,8 @@ venv/
 
 # Logs
 *.log
+
+# CANSLIM demo report
+canslim-demo.html
+# CANSLIM: ข้อมูลจริงที่ดึงมา (Yahoo ให้ใช้ส่วนตัว ไม่ลง git)
+apps/canslim/data/

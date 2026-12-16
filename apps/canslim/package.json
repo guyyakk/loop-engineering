@@ -1,0 +1,17 @@
+{
+  "name": "canslim-prelim",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ต้นแบบระบบกรองหุ้นตามสูตร CANSLIM และหาฐาน cup with handle (เครื่องมือเรียนรู้ ไม่ใช่คำแนะนำการลงทุน)",
+  "type": "module",
+  "bin": {
+    "canslim": "bin/canslim.js"
+  },
+  "scripts": {
+    "demo": "node bin/canslim.js --demo",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
