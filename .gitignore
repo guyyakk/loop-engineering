@@ -16,6 +16,7 @@ desktop.ini
 # Node
 node_modules/
 dist/
+dist-desktop/
 build/
 npm-debug.log*
 
@@ -37,3 +38,8 @@ venv/
 
 # ไฟล์พรีวิวฟอร์มที่ generate ขึ้นมาเพื่อทดสอบ UI
 apps-script/tests/preview.html
+
+# CANSLIM demo report
+canslim-demo.html
+# CANSLIM: ข้อมูลจริงที่ดึงมา (Yahoo ให้ใช้ส่วนตัว ไม่ลง git)
+apps/canslim/data/
