@@ -44,6 +44,21 @@ jobs:
         working-directory: apps/openloops
         run: npm run build
 
+  # --- apps/canslim (Node ล้วน ไม่มี dependency) ------------------------
+  canslim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test CANSLIM prelim
+        working-directory: apps/canslim
+        run: node --test
+      - name: Demo report
+        working-directory: apps/canslim
+        run: node bin/canslim.js --demo --html canslim-demo.html
+
   # --- กติกาของ Loop Engineering ที่ตรวจด้วยเครื่องได้ (docs/LOOP_WORKFLOW.md) ---
   docs:
     runs-on: ubuntu-latest
