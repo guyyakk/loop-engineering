@@ -652,6 +652,43 @@ suite('testFinishReturnsImageModel', function () {
     JSON.stringify(res).slice(0, 300));
 });
 
+suite('testCloseFlowNeverConflictsWithItself', function () {
+  // ผู้ใช้จริงเจอ "ข้อมูลชนกัน" ตอนปิดประชุมทั้งที่แก้อยู่คนเดียว (log 2026-10-26 16:08–16:09)
+  // จำลองหน้าเว็บตามจริง: ส่ง updated_at ที่ถืออยู่ และรับค่าใหม่จากผลทุกครั้งที่มีมา (afterSave ใน FormUi.html)
+  const ss = freshSheet();
+  const sb = makeSandbox(ss);
+  let stamp = sb.formInit().meeting.updated_at;
+  let id = '';
+  const call = (fn, extra) => {
+    const r = sb[fn](Object.assign({
+      meeting_id: id, updated_at: stamp, title: 'ประชุมทดสอบ', date: '2026-10-26', start_time: '14:10',
+      end_time: '16:05', location: 'ห้อง A', chair: 'สมชาย', note_taker: 'สุดา', attendees: ['สมชาย', 'สุดา'],
+      agenda: '', decisions: 'อนุมัติแผนงาน', open_issues: '', next_meeting_at: '',
+      items: [{ task: 'ทำรายงานสรุป', owner: 'สมชาย', due_date: '2026-11-19', priority: 'High', note: '' }]
+    }, extra || {}), true);
+    if (r && r.updated_at !== undefined) stamp = r.updated_at;
+    if (r && r.meeting_id) id = r.meeting_id;
+    return r;
+  };
+  const steps = [];
+  let closedAt = null;
+  try {
+    call('formSave');                        steps.push('บันทึกร่าง');
+    call('webPreview');                      steps.push('ตรวจก่อนปิด');
+    const bad = call('webFinish', { title: '' });  // ลืมกรอกชื่อ: ระบบบันทึกแล้วแต่ไม่ยอมปิด
+    steps.push(bad.ok === false ? 'ปิดไม่ผ่านเพราะข้อมูลไม่ครบ' : 'ปิดได้ทั้งที่ข้อมูลไม่ครบ');
+    call('webFinish');                       steps.push('ปิดประชุม');
+    closedAt = dumpSheet(ss, 'meetings')[1][14];
+    call('webPreview', { decisions: 'อนุมัติแผนงาน (แก้ไข)' }); steps.push('ตรวจก่อนปิดซ้ำ');
+    const again = call('webFinish', { decisions: 'อนุมัติแผนงาน (แก้ไข)' });
+    steps.push(again.already_closed ? 'ปิดซ้ำ (ฉบับแก้ไข)' : 'ปิดซ้ำแต่ไม่รู้ว่าเคยปิด');
+  } catch (e) { steps.push('พัง: ' + e.message.slice(0, 40)); }
+  const row = dumpSheet(ss, 'meetings')[1];
+  check('บันทึก → ตรวจ → ปิด → แก้ → ปิดซ้ำ ไม่ขึ้นข้อมูลชนกัน และเวลาปิดครั้งแรกไม่ถูกเขียนทับ',
+    steps.length === 6 && steps[2] === 'ปิดไม่ผ่านเพราะข้อมูลไม่ครบ' && steps[5] === 'ปิดซ้ำ (ฉบับแก้ไข)' && row[14] === closedAt && row[10] === 'อนุมัติแผนงาน (แก้ไข)',
+    steps.join(' → '));
+});
+
 /* ---------------------------------------------------- สรุปผล */
 
 console.log('\n===== เทสต์ชั้นที่คุยกับชีต =====');

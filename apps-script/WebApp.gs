@@ -40,6 +40,9 @@ function webPreview(p) {
   var meeting = findMeeting_(saved.meeting_id);
   return {
     meeting_id: saved.meeting_id,
+    // ต้องส่งเวลาบันทึกใหม่กลับไปทุกครั้งที่บันทึก ไม่งั้นหน้าเว็บถือค่าเก่า
+    // แล้วขั้นปิดประชุมที่ตามมาจะถูกมองว่ามีคนอื่นบันทึกคั่น (ขึ้น "ข้อมูลชนกัน" ทั้งที่แก้อยู่คนเดียว)
+    updated_at: saved.updated_at,
     errors: saved.errors,
     warnings: saved.warnings,
     already_closed: String(meeting.status || '').toLowerCase() === STATUS.SENT,
@@ -64,11 +67,11 @@ function webFinish(p) {
   assertAllowed_();
   var prepared = withDocumentLock_(function () {
     var saved = formSaveCore_(p, true);
-    if (saved.errors.length) return { ok: false, errors: saved.errors };
+    if (saved.errors.length) return { ok: false, errors: saved.errors, updated_at: saved.updated_at };
 
     var id = saved.meeting_id;
     var meeting = findMeeting_(id);
-    var out = { ok: true, meeting_id: id, errors: [], warnings: saved.warnings };
+    var out = { ok: true, meeting_id: id, updated_at: saved.updated_at, errors: [], warnings: saved.warnings };
 
     if (String(meeting.status || '').toLowerCase() === STATUS.SENT && toDate_(meeting.sent_at)) {
       out.already_closed = true;
