@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
-import type { Backup, Photo } from './domain/backup'
+import type { BackupData, Photo } from './domain/backup'
+import { capaOfNcr, nextCapaNo, openCapa, type Capa } from './domain/capa'
 import { DEMO_VERSION, demoData } from './domain/demo'
 import { newId } from './domain/id'
 import { DEFAULT_LISTS, rememberUse, type Lists } from './domain/lists'
@@ -26,6 +27,7 @@ interface DemoRow {
 export type QmsDB = Dexie & {
   ncrs: EntityTable<Ncr, 'id'>
   photos: EntityTable<Photo, 'id'>
+  capas: EntityTable<Capa, 'id'>
   settings: Table<ListsRow | LocalRow | DemoRow, string>
 }
 
@@ -34,6 +36,8 @@ export const DEMO_DB = 'qms-demo'
 export function openDb(name = 'qms'): QmsDB {
   const db = new Dexie(name) as QmsDB
   db.version(1).stores({ ncrs: 'id, &no, status, createdAt', photos: 'id, ncrId', settings: 'key' })
+  // spec 3 เพิ่มตาราง CAPA — เครื่องที่มีข้อมูลรุ่น 1 อัปเกรดเองตอนเปิด NCR และรูปอยู่ครบ
+  db.version(2).stores({ capas: 'id, &no, status, createdAt' })
   return db
 }
 
@@ -105,6 +109,47 @@ export async function getPhotos(ids: string[], target: QmsDB = db): Promise<Phot
 
 export const newPhotoId = newId
 
+// ---------- CAPA ----------
+
+/** เปิด CAPA จาก NCR: เลขที่ออกในธุรกรรมเดียวกัน และตรวจอีกครั้งว่า NCR ใบนี้ยังไม่อยู่ใน CAPA อื่น */
+export function addCapa(ncr: Ncr, owner: string, now: Date, target: QmsDB = db): Promise<Capa> {
+  return target.transaction('rw', target.capas, target.settings, async () => {
+    const all = await target.capas.toArray()
+    const taken = capaOfNcr(all, ncr.id)
+    if (taken) throw new Error(`${ncr.no} อยู่ใน ${taken.no} แล้ว`)
+    const capa = openCapa(
+      ncr,
+      owner,
+      nextCapaNo(
+        all.map((c) => c.no),
+        now.getFullYear(),
+      ),
+      now,
+    )
+    await target.capas.add(capa)
+    await remember(target, { people: [owner] })
+    return capa
+  })
+}
+
+/**
+ * บันทึก CAPA ที่เปลี่ยนแล้วและจำชื่อคนที่ใช้ — NCR หนึ่งใบอยู่ใน CAPA ที่ไม่ได้ยกเลิกได้ใบเดียว
+ * (กันการผูกหรือเปิดกลับที่ชนกับ CAPA อื่น เช่น เปิดกลับ CAPA ที่ยกเลิกไปหลังจาก NCR ของมันมี CAPA ใหม่แล้ว)
+ */
+export function saveCapa(capa: Capa, people: string[], target: QmsDB = db): Promise<void> {
+  return target.transaction('rw', target.capas, target.ncrs, target.settings, async () => {
+    if (capa.status !== 'cancelled') {
+      const others = (await target.capas.toArray()).filter((c) => c.id !== capa.id)
+      for (const id of capa.ncrIds) {
+        const taken = capaOfNcr(others, id)
+        if (taken) throw new Error(`${(await target.ncrs.get(id))?.no ?? 'NCR'} อยู่ใน ${taken.no} แล้ว`)
+      }
+    }
+    await target.capas.put(capa)
+    await remember(target, { people })
+  })
+}
+
 // ---------- สำรองและนำเข้า ----------
 
 export async function getLastBackup(target: QmsDB = db): Promise<string | null> {
@@ -116,20 +161,22 @@ export async function setLastBackup(at: string, target: QmsDB = db): Promise<voi
   await target.settings.put({ key: 'local', lastBackupAt: at })
 }
 
-export function readAll(target: QmsDB = db): Promise<Pick<Backup, 'ncrs' | 'photos' | 'lists'>> {
-  return target.transaction('r', target.ncrs, target.photos, target.settings, async () => ({
+export function readAll(target: QmsDB = db): Promise<BackupData> {
+  return target.transaction('r', target.ncrs, target.photos, target.capas, target.settings, async () => ({
     ncrs: await target.ncrs.toArray(),
     photos: await target.photos.toArray(),
+    capas: await target.capas.toArray(),
     lists: await getLists(target),
   }))
 }
 
-/** แทนที่ NCR รูป และรายการปุ่มเลือกทั้งหมดในธุรกรรมเดียว ถ้าพังกลางทางข้อมูลเดิมยังอยู่ครบ (เวลาสำรองล่าสุดของเครื่องไม่ถูกแตะ) */
-export function replaceAll(data: Pick<Backup, 'ncrs' | 'photos' | 'lists'>, target: QmsDB = db): Promise<void> {
-  return target.transaction('rw', target.ncrs, target.photos, target.settings, async () => {
-    await Promise.all([target.ncrs.clear(), target.photos.clear(), target.settings.delete('lists')])
+/** แทนที่ NCR รูป CAPA และรายการปุ่มเลือกทั้งหมดในธุรกรรมเดียว ถ้าพังกลางทางข้อมูลเดิมยังอยู่ครบ (เวลาสำรองล่าสุดของเครื่องไม่ถูกแตะ) */
+export function replaceAll(data: BackupData, target: QmsDB = db): Promise<void> {
+  return target.transaction('rw', target.ncrs, target.photos, target.capas, target.settings, async () => {
+    await Promise.all([target.ncrs.clear(), target.photos.clear(), target.capas.clear(), target.settings.delete('lists')])
     await target.ncrs.bulkAdd(data.ncrs)
     await target.photos.bulkAdd(data.photos)
+    await target.capas.bulkAdd(data.capas)
     await target.settings.put({ key: 'lists', ...data.lists })
   })
 }
@@ -142,7 +189,7 @@ export async function resetDemo(now: Date, target: QmsDB = db): Promise<void> {
 
 /**
  * ฐานข้อมูลตัวอย่างที่ยังว่าง หรือยังเป็นข้อมูลตัวอย่างชุดเก่ากว่าแอปรุ่นนี้ ได้ชุดใหม่อัตโนมัติ
- * (เช่น ชุด 14 ใบของ spec 1 ที่ไม่มีประวัติย้อนหลังให้หน้าภาพรวม) — ใช้กับ ?demo เท่านั้น ข้อมูลจริงไม่เกี่ยว
+ * (เช่น ชุด 14 ใบของ spec 1 ที่ไม่มีประวัติย้อนหลังให้หน้าภาพรวม หรือชุดของ spec 2 ที่ยังไม่มี CAPA) — ใช้กับ ?demo เท่านั้น ข้อมูลจริงไม่เกี่ยว
  */
 export async function seedDemoIfNeeded(now: Date, target: QmsDB = db): Promise<boolean> {
   const row = await target.settings.get('demo')
@@ -152,12 +199,19 @@ export async function seedDemoIfNeeded(now: Date, target: QmsDB = db): Promise<b
   return true
 }
 
-/** ขอให้ browser ไม่ลบข้อมูลทิ้งเองเมื่อพื้นที่เหลือน้อย */
-export async function requestPersistentStorage(): Promise<boolean> {
+/** ข้อมูลในเครื่องนี้: เก็บถาวร / browser อาจลบเองเมื่อพื้นที่เหลือน้อย / browser ไม่บอก */
+export type StorageStatus = 'persisted' | 'best-effort' | 'unknown'
+
+/**
+ * ขอให้ browser ไม่ลบข้อมูลทิ้งเองเมื่อพื้นที่เหลือน้อย แล้วบอกผล
+ * เรียกตอนเปิดแอป และตอนเปิดหน้าข้อมูล (จึงได้ผลล่าสุดแม้คำขอตอนเปิดแอปยังไม่เสร็จ)
+ */
+export async function requestPersistentStorage(): Promise<StorageStatus> {
   try {
-    if (!navigator.storage?.persist) return false
-    return (await navigator.storage.persisted()) || (await navigator.storage.persist())
+    const storage = navigator.storage
+    if (!storage?.persist || !storage.persisted) return 'unknown'
+    return (await storage.persisted()) || (await storage.persist()) ? 'persisted' : 'best-effort'
   } catch {
-    return false
+    return 'unknown'
   }
 }

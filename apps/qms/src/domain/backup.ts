@@ -1,3 +1,16 @@
+import {
+  CAPA_HISTORY_ACTIONS,
+  CAPA_STATUSES,
+  MAX_WHYS,
+  fixedOn,
+  type Capa,
+  type CapaAction,
+  type CapaHistoryAction,
+  type CapaHistoryEntry,
+  type CapaStatus,
+  type EffectivenessCheck,
+  type RootCause,
+} from './capa'
 import { isDateKey, toDateKey } from './dates'
 import { DEFAULT_LISTS, type Lists } from './lists'
 import {
@@ -12,9 +25,10 @@ import {
   type NcrStatus,
 } from './ncr'
 
-// ไฟล์สำรอง: JSON ที่มี NCR, รูป และรายการปุ่มเลือก ตรวจทั้งไฟล์ก่อนนำเข้า ผิดตรงไหนก็ไม่แตะข้อมูลเดิม
+// ไฟล์สำรอง: JSON ที่มี NCR, รูป, CAPA และรายการปุ่มเลือก ตรวจทั้งไฟล์ก่อนนำเข้า ผิดตรงไหนก็ไม่แตะข้อมูลเดิม
+// รูปแบบ 1 = spec 1–2 (ยังไม่มี CAPA) ยังนำเข้าได้, รูปแบบ 2 = มี CAPA (spec 3)
 
-export const BACKUP_FORMAT = 1
+export const BACKUP_FORMAT = 2
 /** iPad อ่านไฟล์ใหญ่กว่านี้แล้วหน่วยความจำอาจไม่พอ */
 export const MAX_BACKUP_BYTES = 100 * 1024 * 1024
 /** สำรองล่าสุดเกินกี่วันถึงเตือน */
@@ -34,20 +48,25 @@ export interface Backup {
   exportedAt: string
   ncrs: Ncr[]
   photos: Photo[]
+  capas: Capa[]
   lists: Lists
 }
+
+/** ข้อมูลทั้งหมดของเครื่อง (สิ่งที่อยู่ในไฟล์สำรอง) */
+export type BackupData = Pick<Backup, 'ncrs' | 'photos' | 'capas' | 'lists'>
 
 export interface BackupSummary {
   exportedAt: string
   ncrs: number
   active: number
   photos: number
+  capas: number
 }
 
 export type ParseResult = { ok: true; backup: Backup; summary: BackupSummary } | { ok: false; error: string }
 
-export function makeBackup(ncrs: Ncr[], photos: Photo[], lists: Lists, now: Date): Backup {
-  return { app: 'qms', format: BACKUP_FORMAT, exportedAt: now.toISOString(), ncrs, photos, lists }
+export function makeBackup(data: BackupData, now: Date): Backup {
+  return { app: 'qms', format: BACKUP_FORMAT, exportedAt: now.toISOString(), ncrs: data.ncrs, photos: data.photos, capas: data.capas, lists: data.lists }
 }
 
 export const backupFileName = (now: Date) => `qms-backup-${toDateKey(now)}.json`
@@ -58,6 +77,7 @@ export function summarize(backup: Backup): BackupSummary {
     ncrs: backup.ncrs.length,
     active: backup.ncrs.filter((n) => n.status === 'open' || n.status === 'dispositioned').length,
     photos: backup.photos.length,
+    capas: backup.capas.length,
   }
 }
 
@@ -167,6 +187,71 @@ function parseNcr(raw: unknown): Ncr {
   }
 }
 
+function parseRootCause(raw: unknown): RootCause | null {
+  if (raw === null) return null
+  need(isObject(raw) && Array.isArray(raw.whys) && raw.whys.length > 0 && raw.whys.length <= MAX_WHYS && raw.whys.every(isName), 'สาเหตุ')
+  need(isName(raw.by) && isTime(raw.at), 'ผู้วิเคราะห์')
+  return { whys: raw.whys, by: raw.by, at: toIso(raw.at) }
+}
+
+function parseCapaAction(raw: unknown): CapaAction {
+  need(isObject(raw) && isName(raw.id) && isName(raw.text) && isName(raw.owner) && isDateKey(raw.due), 'งานแก้ไข')
+  const doneOn = raw.doneOn ?? null
+  need(doneOn === null || isDateKey(doneOn), 'วันที่งานเสร็จ')
+  return { id: raw.id, text: raw.text, owner: raw.owner, due: raw.due, doneOn, cancelled: raw.cancelled === true }
+}
+
+function parseEffectiveness(raw: unknown): EffectivenessCheck {
+  need(isObject(raw) && typeof raw.effective === 'boolean' && isName(raw.by) && isTime(raw.at), 'ผลตรวจ')
+  return { effective: raw.effective, finding: isText(raw.finding) ? raw.finding : '', note: isText(raw.note) ? raw.note : '', by: raw.by, at: toIso(raw.at) }
+}
+
+function parseCapaHistory(raw: unknown): CapaHistoryEntry {
+  need(isObject(raw) && isTime(raw.at) && isText(raw.by) && CAPA_HISTORY_ACTIONS.includes(raw.action as CapaHistoryAction) && isText(raw.text), 'ประวัติ')
+  return { at: toIso(raw.at), by: raw.by, action: raw.action as CapaHistoryAction, text: raw.text }
+}
+
+function parseCapa(raw: unknown, ncrIds: Set<string>): Capa {
+  need(isObject(raw), 'ไม่ใช่ข้อมูล CAPA')
+  const r = raw
+  need(isName(r.id) && isName(r.no), 'CAPA ไม่มีเลขที่')
+  try {
+    need(CAPA_STATUSES.includes(r.status as CapaStatus), 'สถานะ')
+    need(isName(r.owner), 'ผู้รับผิดชอบ')
+    need(Array.isArray(r.ncrIds) && r.ncrIds.length > 0 && r.ncrIds.every(isName), 'NCR ที่ผูก')
+    need(r.ncrIds.every((id: string) => ncrIds.has(id)), 'ผูก NCR ที่ไม่มีในไฟล์')
+    need(isTime(r.createdAt) && isTime(r.updatedAt), 'เวลา')
+    need(Array.isArray(r.actions) && Array.isArray(r.checks), 'งานแก้ไขหรือผลตรวจ')
+    need(Array.isArray(r.history) && r.history.length > 0, 'ประวัติ')
+    const capa: Capa = {
+      id: r.id,
+      no: r.no,
+      status: r.status as CapaStatus,
+      owner: r.owner,
+      ncrIds: r.ncrIds,
+      rootCause: parseRootCause(r.rootCause ?? null),
+      actions: r.actions.map(parseCapaAction),
+      checks: r.checks.map(parseEffectiveness),
+      cancellation: parseCancellation(r.cancellation ?? null),
+      history: r.history.map(parseCapaHistory),
+      createdAt: toIso(r.createdAt),
+      updatedAt: toIso(r.updatedAt),
+    }
+    need(unique(capa.actions.map((a) => a.id)), 'งานแก้ไขซ้ำกัน')
+    // สถานะต้องตรงกับข้อมูล ไม่เช่นนั้นหน้าจอจะแสดงผิด
+    const working = capa.status === 'action' || capa.status === 'verify' || capa.status === 'closed'
+    need(capa.status !== 'analysis' || (capa.rootCause === null && capa.actions.length === 0), 'ยังหาสาเหตุแต่มีสาเหตุหรืองานแก้ไขแล้ว')
+    need(!working || capa.rootCause !== null, 'ไม่มีสาเหตุ')
+    need((capa.status !== 'verify' && capa.status !== 'closed') || fixedOn(capa) !== null, 'งานแก้ไขยังไม่เสร็จครบ')
+    need(capa.status !== 'closed' || capa.checks.at(-1)?.effective === true, 'ปิดแล้วแต่ไม่มีผลตรวจที่ได้ผล')
+    need((capa.status === 'cancelled') === (capa.cancellation !== null), capa.status === 'cancelled' ? 'ยกเลิกแต่ไม่มีเหตุผล' : 'การยกเลิก')
+    return capa
+  } catch (e) {
+    if (e instanceof BackupError) throw new BackupError(`${r.no}: ${e.message}`)
+    throw e
+  }
+}
+
 function parsePhoto(raw: unknown): Photo {
   need(isObject(raw) && isName(raw.id) && isName(raw.ncrId) && isTime(raw.createdAt), 'รูป')
   need(isText(raw.dataUrl) && raw.dataUrl.startsWith('data:image/'), 'รูปไม่ใช่ไฟล์ภาพ')
@@ -200,6 +285,8 @@ export function parseBackup(text: string): ParseResult {
   try {
     need(isTime(raw.exportedAt), 'เวลาที่สำรอง')
     need(Array.isArray(raw.ncrs) && Array.isArray(raw.photos), 'ไม่มีรายการ NCR หรือรูป')
+    // รูปแบบ 1 (ก่อนมี CAPA) ไม่มีรายการนี้
+    need(raw.format < 2 || Array.isArray(raw.capas), 'ไม่มีรายการ CAPA')
     const ncrs = raw.ncrs.map(parseNcr)
     const photos = raw.photos.map(parsePhoto)
     need(unique(ncrs.map((n) => n.id)) && unique(ncrs.map((n) => n.no)), 'มี NCR ซ้ำกัน')
@@ -210,7 +297,26 @@ export function parseBackup(text: string): ParseResult {
     }
     const ids = new Set(ncrs.map((n) => n.id))
     need(photos.every((p) => ids.has(p.ncrId)), 'มีรูปที่ไม่มี NCR เจ้าของ')
-    const backup: Backup = { app: 'qms', format: BACKUP_FORMAT, exportedAt: toIso(raw.exportedAt), ncrs, photos, lists: parseLists(raw.lists) }
+    const capas = (Array.isArray(raw.capas) ? raw.capas : []).map((c: unknown) => parseCapa(c, ids))
+    need(unique(capas.map((c) => c.id)) && unique(capas.map((c) => c.no)), 'มี CAPA ซ้ำกัน')
+    // NCR หนึ่งใบอยู่ใน CAPA ที่ไม่ได้ยกเลิกได้ใบเดียว
+    const capaOf = new Map<string, string>()
+    for (const capa of capas) {
+      if (capa.status === 'cancelled') continue
+      for (const id of capa.ncrIds) {
+        need(!capaOf.has(id), `${ncrs.find((n) => n.id === id)?.no ?? 'NCR'} อยู่ในหลาย CAPA (${capaOf.get(id)}, ${capa.no})`)
+        capaOf.set(id, capa.no)
+      }
+    }
+    const backup: Backup = {
+      app: 'qms',
+      format: BACKUP_FORMAT,
+      exportedAt: toIso(raw.exportedAt),
+      ncrs,
+      photos,
+      capas,
+      lists: parseLists(raw.lists),
+    }
     return { ok: true, backup, summary: summarize(backup) }
   } catch (e) {
     if (e instanceof BackupError) return { ok: false, error: `ไฟล์ไม่สมบูรณ์: ${e.message}` }

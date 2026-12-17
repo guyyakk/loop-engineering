@@ -16,26 +16,9 @@ import {
 } from '../domain/ncr'
 import { Field } from './Field'
 import { SuggestInput } from './SuggestInput'
+import { useSubmit } from './useSubmit'
 
 // ฟอร์มของการเปลี่ยนสถานะ NCR: ตัดสิน, ปิด, ยกเลิก, เปิดกลับ
-
-/** ส่งค่าแล้วรอ ถ้าพังให้บอกในฟอร์มแทนที่จะเงียบ */
-function useSubmit() {
-  const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState<string>()
-  async function run(task: () => Promise<void>) {
-    setSaving(true)
-    setFailed(undefined)
-    try {
-      await task()
-    } catch (e) {
-      setFailed(e instanceof Error ? `บันทึกไม่สำเร็จ: ${e.message}` : 'บันทึกไม่สำเร็จ')
-    } finally {
-      setSaving(false)
-    }
-  }
-  return { saving, failed, run }
-}
 
 interface DecisionFormProps {
   ncr: Ncr
@@ -221,14 +204,23 @@ export function CloseForm({ ncr, people, onSubmit }: CloseFormProps) {
   )
 }
 
+export interface ReasonText {
+  title: string
+  note: string
+  by: string
+  submit: string
+}
+
 interface ReasonFormProps {
   kind: 'cancel' | 'reopen'
   people: string[]
   onSubmit: (values: ReasonFormValues) => Promise<void>
   onCancel: () => void
+  /** ข้อความของสิ่งอื่นที่ไม่ใช่ NCR (เช่น CAPA) */
+  text?: ReasonText
 }
 
-const REASON_TEXT = {
+const REASON_TEXT: Record<'cancel' | 'reopen', ReasonText> = {
   cancel: {
     title: 'ยกเลิก NCR',
     note: 'ใช้เมื่อบันทึกผิดหรือซ้ำ — NCR ไม่ถูกลบ ยังดูได้ในแท็บ ทั้งหมด และเลขที่นี้จะไม่ถูกใช้ซ้ำ',
@@ -243,8 +235,7 @@ const REASON_TEXT = {
   },
 }
 
-export function ReasonForm({ kind, people, onSubmit, onCancel }: ReasonFormProps) {
-  const text = REASON_TEXT[kind]
+export function ReasonForm({ kind, people, onSubmit, onCancel, text = REASON_TEXT[kind] }: ReasonFormProps) {
   const [values, setValues] = useState<ReasonFormValues>({ by: people[0] ?? '', reason: '' })
   const [errors, setErrors] = useState<Partial<Record<'by' | 'reason', string>>>({})
   const { saving, failed, run } = useSubmit()

@@ -1,14 +1,33 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { CapaDetail, type CapaChange } from './components/CapaDetail'
+import { CapaList } from './components/CapaList'
 import { DataPage } from './components/DataPage'
 import { NcrDetail } from './components/NcrDetail'
 import { NcrForm } from './components/NcrForm'
 import { NcrList } from './components/NcrList'
 import { Overview } from './components/Overview'
 import type { PhotoItem } from './components/Photos'
-import { addNcr, db, getLastBackup, getLists, getPhotos, isDemo, replaceAll, resetDemo, saveNcr, seedDemoIfNeeded, setLastBackup } from './db'
+import {
+  addCapa,
+  addNcr,
+  db,
+  getLastBackup,
+  getLists,
+  getPhotos,
+  isDemo,
+  replaceAll,
+  requestPersistentStorage,
+  resetDemo,
+  saveCapa,
+  saveNcr,
+  seedDemoIfNeeded,
+  setLastBackup,
+  type StorageStatus,
+} from './db'
 import { backupDue, backupFileName, makeBackup } from './domain/backup'
-import { csvFileName, ncrCsv } from './domain/csv'
+import { CAPA_STATUS_LABEL, linkNcr, ncrCapaInfo, type Capa } from './domain/capa'
+import { capaCsv, capaCsvFileName, csvFileName, ncrCsv } from './domain/csv'
 import { toDateKey, type DateKey } from './domain/dates'
 import { UNITS } from './domain/lists'
 import { resolveMonth } from './domain/report'
@@ -28,7 +47,8 @@ import {
   type NcrDraft,
 } from './domain/ncr'
 import { downloadText } from './download'
-import { detailHash, parseRoute, type Route } from './routes'
+import { capaHash, detailHash, parseRoute, type Route } from './routes'
+import { APP_VERSION } from './version'
 
 function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash))
@@ -69,11 +89,15 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null)
 
   const ncrs = useLiveQuery(() => db.ncrs.toArray(), [])
+  const capas = useLiveQuery(() => db.capas.toArray(), [])
   const lists = useLiveQuery(() => getLists(), [])
   const lastBackupAt = useLiveQuery(() => getLastBackup(), [])
   // NCR ที่เพิ่งบันทึก ใช้แสดงระหว่างรอ live query อ่านรอบใหม่ ไม่อย่างนั้นจะเห็น "ไม่พบ" แวบหนึ่งหลังกดบันทึก
   const [justCreated, setJustCreated] = useState<Ncr | null>(null)
   if (justCreated && ncrs?.some((n) => n.id === justCreated.id)) setJustCreated(null)
+  // เช่นเดียวกันกับ CAPA ที่เพิ่งเปิดจากหน้า NCR
+  const [justOpened, setJustOpened] = useState<Capa | null>(null)
+  if (justOpened && capas?.some((c) => c.id === justOpened.id)) setJustOpened(null)
 
   const current =
     route.page === 'detail' || route.page === 'edit'
@@ -85,6 +109,18 @@ export function App() {
   const photos = loaded?.key === photoKey ? loaded.photos : undefined
   // หน้าข้อมูลโหลดรูปทั้งหมดไว้ก่อน เพื่อให้กดสำรองแล้วดาวน์โหลดได้ทันทีในการกดครั้งเดียว (Safari บน iPad ต้องการแบบนี้)
   const allPhotos = useLiveQuery(async () => (route.page === 'data' ? await db.photos.toArray() : null), [route.page])
+  // สถานะการเก็บถาวร ถาม browser ใหม่ทุกครั้งที่เปิดหน้าข้อมูล
+  const [storage, setStorage] = useState<StorageStatus>()
+  useEffect(() => {
+    if (route.page !== 'data') return
+    let live = true
+    void requestPersistentStorage().then((status) => {
+      if (live) setStorage(status)
+    })
+    return () => {
+      live = false
+    }
+  }, [route.page])
 
   useEffect(() => {
     if (isDemo) void seedDemoIfNeeded(new Date())
@@ -107,6 +143,9 @@ export function App() {
           <a href="#" aria-current={route.page === 'list' ? 'page' : undefined}>
             NCR
           </a>
+          <a href="#capa" aria-current={route.page === 'capas' ? 'page' : undefined}>
+            CAPA
+          </a>
           <a href="#overview" aria-current={route.page === 'overview' ? 'page' : undefined}>
             ภาพรวม
           </a>
@@ -126,7 +165,7 @@ export function App() {
     </>
   )
 
-  if (!ncrs || !lists) {
+  if (!ncrs || !capas || !lists) {
     return (
       <div className="app">
         {header}
@@ -143,6 +182,21 @@ export function App() {
   async function update(ncr: Ncr, next: Ncr, names: string[], message: string) {
     await saveNcr(next, { people: names }, new Date())
     setToast(`${message} ${ncr.no} แล้ว`)
+  }
+
+  /** เปลี่ยน CAPA ด้วยเวลาตอนกด แล้วบอกสถานะใหม่ถ้าเปลี่ยน (เช่น ติ๊กงานสุดท้ายแล้ว "รอตรวจผล") */
+  async function changeCapa(capa: Capa, change: CapaChange, names: string[], message: string) {
+    const next = change(capa, new Date())
+    if (next === capa) return setToast('ไม่มีอะไรเปลี่ยน')
+    await saveCapa(next, names)
+    setToast(next.status === capa.status || next.status === 'cancelled' ? message : `${message} · ${CAPA_STATUS_LABEL[next.status]}`)
+  }
+
+  async function openCapaFrom(ncr: Ncr, owner: string) {
+    const capa = await addCapa(ncr, owner, new Date())
+    setJustOpened(capa)
+    setToast(`เปิด ${capa.no} แล้ว`)
+    go(capaHash(capa.no))
   }
 
   async function create(draft: NcrDraft, newPhotos: PhotoItem[]) {
@@ -199,20 +253,37 @@ export function App() {
         onSave={(draft, newPhotos) => create(draft, newPhotos)}
       />
     )
+  } else if (route.page === 'capas') {
+    page = <CapaList capas={capas} ncrs={ncrs} tab={route.tab} today={today} />
+  } else if (route.page === 'capa') {
+    const capa = capas.find((c) => c.no === route.no) ?? (justOpened?.no === route.no ? justOpened : undefined)
+    page = capa ? (
+      <CapaDetail capa={capa} ncrs={ncrs} people={people} today={today} onSave={(change, names, message) => changeCapa(capa, change, names, message)} />
+    ) : (
+      <section className="page">
+        <p className="empty">
+          ไม่พบ {route.no} — <a href="#capa">กลับไปรายการ CAPA</a>
+        </p>
+      </section>
+    )
   } else if (route.page === 'overview') {
     page = <Overview ncrs={ncrs} month={resolveMonth(route.month, today)} today={today} demo={isDemo} />
   } else if (route.page === 'data') {
     page = (
       <DataPage
         ncrCount={ncrs.length}
+        capaCount={capas.length}
         lastBackupAt={lastBackupAt ?? null}
         demo={isDemo}
         photosReady={allPhotos !== undefined && allPhotos !== null}
-        onExportCsv={() => downloadText(csvFileName(new Date()), ncrCsv(ncrs, today), 'text/csv;charset=utf-8')}
+        storage={storage}
+        version={APP_VERSION}
+        onExportCsv={() => downloadText(csvFileName(new Date()), ncrCsv(ncrs, capas, today), 'text/csv;charset=utf-8')}
+        onExportCapaCsv={() => downloadText(capaCsvFileName(new Date()), capaCsv(capas, ncrs, today), 'text/csv;charset=utf-8')}
         onBackup={async () => {
           const now = new Date()
           // ดาวน์โหลดก่อน await ใด ๆ เพื่อให้ยังนับเป็นการกดของผู้ใช้
-          downloadText(backupFileName(now), JSON.stringify(makeBackup(ncrs, allPhotos ?? [], lists, now)), 'application/json')
+          downloadText(backupFileName(now), JSON.stringify(makeBackup({ ncrs, photos: allPhotos ?? [], capas, lists }, now)), 'application/json')
           await setLastBackup(now.toISOString())
         }}
         onImport={(backup) => replaceAll(backup)}
@@ -261,10 +332,17 @@ export function App() {
         photos={photos}
         people={people}
         today={today}
+        ncrs={ncrs}
+        capaInfo={ncrCapaInfo(ncr, ncrs, capas)}
         onDecide={(d) => update(ncr, decide(ncr, d, new Date()), [d.by, ...(d.approvedBy ? [d.approvedBy] : [])], ncr.disposition ? 'แก้การตัดสิน' : 'ตัดสิน')}
         onClose={(v) => update(ncr, closeNcr(ncr, v, new Date()), [v.by], 'ปิด')}
         onCancelNcr={(v) => update(ncr, cancelNcr(ncr, v, new Date()), [v.by], 'ยกเลิก')}
         onReopen={(v) => update(ncr, reopenNcr(ncr, v, new Date()), [v.by], 'เปิดกลับ')}
+        onOpenCapa={(owner) => openCapaFrom(ncr, owner)}
+        onLinkCapa={async (capa) => {
+          await saveCapa(linkNcr(capa, ncr, new Date()), [])
+          setToast(`ผูก ${ncr.no} กับ ${capa.no} แล้ว`)
+        }}
       />
     )
   }

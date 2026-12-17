@@ -10,6 +10,7 @@
 npm install
 npm run dev        # พัฒนา (http://localhost:5174)
 npm run build && npm run preview   # ลองแบบ PWA จริง (http://localhost:4174)
+npm run build:pages && npm run preview:pages   # แบบเดียวกับบน GitHub Pages (http://localhost:4175/loop-engineering/qms/)
 ```
 
 ใช้พอร์ตคนละชุดกับ OpenLoops (5173/4173) จึงเปิดพร้อมกันได้
@@ -26,7 +27,15 @@ npm run build && npm run preview   # ลองแบบ PWA จริง (http:/
 - ลบ NCR ไม่ได้ (ISO 9001 ข้อ 7.5.3) ให้ "ยกเลิก" พร้อมเหตุผลแทน และทุกการเปลี่ยนแปลงมีประวัติว่าใคร เมื่อไร ทำอะไร
 - ถ้าล้างข้อมูลเว็บไซต์ของ browser ข้อมูลจะหายทั้งหมด จึงควรเก็บไฟล์สำรองไว้นอกเครื่องเสมอ
 
-## ลองบน iPad (ต่อ Wi-Fi วงเดียวกับคอม)
+## ทดลองจริงบน iPad: GitHub Pages
+
+แอปขึ้นที่ `https://guyyakk.github.io/loop-engineering/qms/` เมื่อกด Run workflow ของ "Deploy QMS" (`.github/workflows/pages.yml`) จาก main เท่านั้น — workflow ติดตั้งด้วย `npm ci` แล้ว typecheck, lint, test และ `npm run build:pages` ก่อน deploy
+
+- `npm run build:pages` = build เดียวกับ `npm run build` แต่ทุกไฟล์, `start_url` และ scope ของ service worker อยู่ใต้ `/loop-engineering/qms/` (`mode` = `pages` ใน `vite.config.ts`)
+- รุ่นของแอปในหน้า "ข้อมูล" = commit 7 ตัวแรก (workflow ใส่ให้ทาง `VITE_COMMIT`) และวันเวลา build ตามเวลาไทย; `npm run dev` แสดง "dev"
+- ขั้นตอนเปิด Pages, ติดตั้งบน iPad, สำรองข้อมูล, อัปเดต และตัวเลขที่ต้องเก็บ อยู่ใน [คู่มือทดลอง](../../docs/qms-pilot.md)
+
+## ลองบน iPad ผ่านคอม (ต่อ Wi-Fi วงเดียวกับคอม)
 
 ```bash
 npm run dev -- --host
@@ -40,6 +49,7 @@ npm run dev -- --host
 
 - เปิดผ่าน http ในวง LAN จะใช้ตอนไม่มีเน็ตไม่ได้ เพราะ service worker ต้องใช้ https
 - ข้อมูลที่บันทึกบน iPad อยู่ใน Safari ของ iPad ไม่ใช่ในคอม
+- ข้อมูลผูกกับที่อยู่ ถ้า IP ของคอมเปลี่ยน iPad จะเห็นแอปว่าง — การทดลองจริงหลายสัปดาห์จึงใช้ GitHub Pages ด้านบน
 - กล้อง, Apple Pencil (Scribble) และการเพิ่มไปหน้าจอโฮมยังรอทดสอบบน iPad จริง ดูขั้นตอนใน [docs/HUMAN_CHECKS.md](../../docs/HUMAN_CHECKS.md)
 
 ## ตรวจ
@@ -65,7 +75,8 @@ CI ใช้ชุดคำสั่งเดียวกันนี้ (job `q
 - `src/domain/csv.ts` — CSV สำหรับ Excel (UTF-8 BOM และกันข้อความถูกตีความเป็นสูตร)
 - `src/domain/backup.ts` — รูปแบบไฟล์สำรอง การตรวจไฟล์ก่อนนำเข้า และการเตือนให้สำรอง
 - `src/domain/demo.ts` — ข้อมูลตัวอย่างของ `?demo`
-- `src/db.ts` — Dexie/IndexedDB (ตาราง ncrs, photos, settings) ออกเลข NCR ใน transaction เดียวกับการบันทึก จึงไม่ได้เลขซ้ำ
+- `src/db.ts` — Dexie/IndexedDB (ตาราง ncrs, photos, settings) ออกเลข NCR ใน transaction เดียวกับการบันทึก จึงไม่ได้เลขซ้ำ และขอให้ browser เก็บข้อมูลถาวร
+- `src/version.ts` — รุ่นของแอปที่หน้า "ข้อมูล" แสดง
 - `src/routes.ts` — หน้าต่าง ๆ และ hash:
   - `#`, `#dispositioned`, `#closed`, `#all` — แท็บรายการ
   - `#new` — บันทึก NCR ใหม่

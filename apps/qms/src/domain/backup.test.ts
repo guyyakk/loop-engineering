@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { backupDue, backupFileName, makeBackup, parseBackup, type Photo } from './backup'
+import { addAction, openCapa, saveCause, tickAction, type Capa } from './capa'
 import { demoData } from './demo'
 import { DEFAULT_LISTS } from './lists'
 import { closeNcr, createNcr, decide, type Ncr, type NcrDraft } from './ncr'
@@ -28,11 +29,23 @@ const closed = closeNcr(
   now,
 )
 const lists = { ...DEFAULT_LISTS, people: ['วิภา'] }
+// CAPA ที่รอตรวจผล: มีสาเหตุและงานที่เสร็จแล้ว
+const capa: Capa = tickAction(
+  addAction(saveCause(openCapa(closed, 'วิภา', 'CAPA-2026-0001', now, 'c1'), { whys: ['ก', 'ข'], by: 'วิภา' }, now), { text: 'แก้', owner: 'สมชาย', due: '2026-12-05' }, now, 'a1'),
+  'a1',
+  now,
+)
 
-const fileOf = (patch: Record<string, unknown> = {}) => JSON.stringify({ ...makeBackup([open, closed], [photo], lists, now), ...patch })
+const fileOf = (patch: Record<string, unknown> = {}) =>
+  JSON.stringify({ ...makeBackup({ ncrs: [open, closed], photos: [photo], capas: [capa], lists }, now), ...patch })
 const withNcr = (change: (ncr: Record<string, unknown>) => void) => {
   const raw = JSON.parse(fileOf())
   change(raw.ncrs[1])
+  return JSON.stringify(raw)
+}
+const withCapa = (change: (capa: Record<string, unknown> & Capa) => void) => {
+  const raw = JSON.parse(fileOf())
+  change(raw.capas[0])
   return JSON.stringify(raw)
 }
 const errorOf = (text: string) => {
@@ -41,21 +54,43 @@ const errorOf = (text: string) => {
 }
 
 describe('backup file', () => {
-  it('round-trips NCRs, photos and lists', () => {
+  it('round-trips NCRs, photos, CAPAs and lists', () => {
     const result = parseBackup(fileOf())
     expect(result.ok).toBe(true)
     if (!result.ok) return
+    expect(result.backup.format).toBe(2)
     expect(result.backup.ncrs).toEqual([open, closed])
     expect(result.backup.photos).toEqual([photo])
+    expect(result.backup.capas).toEqual([capa])
     expect(result.backup.lists).toEqual(lists)
-    expect(result.summary).toEqual({ exportedAt: now.toISOString(), ncrs: 2, active: 1, photos: 1 })
+    expect(result.summary).toEqual({ exportedAt: now.toISOString(), ncrs: 2, active: 1, photos: 1, capas: 1 })
     expect(backupFileName(now)).toBe('qms-backup-2026-12-03.json')
   })
 
   it('accepts the demo data, which is built by the same rules as the app', () => {
     const demo = demoData(now)
-    const result = parseBackup(JSON.stringify(makeBackup(demo.ncrs, demo.photos, demo.lists, now)))
-    expect(result.ok && result.summary.ncrs).toBe(demo.ncrs.length)
+    const result = parseBackup(JSON.stringify(makeBackup(demo, now)))
+    expect(result.ok && [result.summary.ncrs, result.summary.capas]).toEqual([demo.ncrs.length, demo.capas.length])
+  })
+
+  it('still imports files from before CAPA (format 1)', () => {
+    const result = parseBackup(fileOf({ format: 1, capas: undefined }))
+    expect(result.ok && result.backup.capas).toEqual([])
+    expect(errorOf(fileOf({ capas: undefined }))).toBe('ไฟล์ไม่สมบูรณ์: ไม่มีรายการ CAPA')
+  })
+
+  it('rejects CAPAs that break the rules of the app', () => {
+    expect(errorOf(withCapa((c) => (c.ncrIds = ['nobody'])))).toBe('ไฟล์ไม่สมบูรณ์: CAPA-2026-0001: ผูก NCR ที่ไม่มีในไฟล์')
+    expect(errorOf(withCapa((c) => (c.actions[0].doneOn = null)))).toBe('ไฟล์ไม่สมบูรณ์: CAPA-2026-0001: งานแก้ไขยังไม่เสร็จครบ')
+    expect(errorOf(withCapa((c) => (c.status = 'closed')))).toBe('ไฟล์ไม่สมบูรณ์: CAPA-2026-0001: ปิดแล้วแต่ไม่มีผลตรวจที่ได้ผล')
+    expect(errorOf(withCapa((c) => (c.status = 'analysis')))).toBe('ไฟล์ไม่สมบูรณ์: CAPA-2026-0001: ยังหาสาเหตุแต่มีสาเหตุหรืองานแก้ไขแล้ว')
+    expect(errorOf(withCapa((c) => (c.status = 'cancelled')))).toBe('ไฟล์ไม่สมบูรณ์: CAPA-2026-0001: ยกเลิกแต่ไม่มีเหตุผล')
+    expect(errorOf(withCapa((c) => (c.rootCause = { whys: [], by: 'วิภา', at: now.toISOString() })))).toBe('ไฟล์ไม่สมบูรณ์: CAPA-2026-0001: สาเหตุ')
+    expect(errorOf(withCapa((c) => ((c.history[0] as { action: string }).action = 'delete')))).toBe('ไฟล์ไม่สมบูรณ์: CAPA-2026-0001: ประวัติ')
+    expect(errorOf(fileOf({ capas: [capa, capa] }))).toBe('ไฟล์ไม่สมบูรณ์: มี CAPA ซ้ำกัน')
+    expect(errorOf(fileOf({ capas: [capa, { ...capa, id: 'c2', no: 'CAPA-2026-0002' }] }))).toBe(
+      'ไฟล์ไม่สมบูรณ์: NCR-2026-0002 อยู่ในหลาย CAPA (CAPA-2026-0001, CAPA-2026-0002)',
+    )
   })
 
   it('rejects files that are not QMS backups', () => {

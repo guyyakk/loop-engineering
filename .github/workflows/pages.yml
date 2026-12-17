@@ -1,0 +1,68 @@
+# Deploy QMS ขึ้น GitHub Pages ที่ https://guyyakk.github.io/loop-engineering/qms/
+# เริ่มด้วยมือเท่านั้น: แท็บ Actions → Deploy QMS → Run workflow (branch main) — merge แล้วไม่ deploy เอง
+# ก่อนรันครั้งแรกต้องเปิด Pages (Settings → Pages → Source: GitHub Actions) ดู docs/qms-pilot.md
+# ใช้ YAML รูปแบบเดียวกับ verify.yml (ไม่มี quote และ block หลายบรรทัด) เพื่อให้ scripts/ci-local.mjs อ่านขั้นตอนได้
+name: Deploy QMS
+
+on:
+  workflow_dispatch:
+
+# สิทธิ์ตั้งต้นแค่อ่านโค้ด — job deploy ขอสิทธิ์ Pages เพิ่มเฉพาะตัวมันเอง
+permissions:
+  contents: read
+
+# deploy ซ้อนกันไม่ได้: รอบที่กดซ้ำจะรอรอบที่กำลังทำ และไม่ยกเลิกรอบที่ deploy อยู่กลางทาง
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/qms
+    steps:
+      # ขั้นแรกสุด ก่อนมีโฟลเดอร์ apps/qms จึงรันที่โฟลเดอร์หลัก
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        working-directory: .
+        run: echo "::error::Deploy QMS รันได้จาก branch main เท่านั้น" && exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/qms/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm test
+      # รุ่นของแอปในหน้าข้อมูล = commit นี้ + เวลาที่ build
+      - name: Build for Pages
+        run: npm run build:pages
+        env:
+          VITE_COMMIT: ${{ github.sha }}
+      # Pages ของ repo นี้อยู่ที่ /loop-engineering/ — แอปจึงอยู่ในโฟลเดอร์ qms/ ของไฟล์ที่ส่งขึ้นไป
+      - name: Put the app under qms/
+        run: mkdir -p "$RUNNER_TEMP/site" && cp -R dist "$RUNNER_TEMP/site/qms"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      # ต้องตรงกับ PAGES_BASE ใน apps/qms/vite.config.ts
+      url: https://guyyakk.github.io/loop-engineering/qms/
+    steps:
+      - uses: actions/deploy-pages@v5

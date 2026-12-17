@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Capa, NcrCapaInfo } from '../domain/capa'
 import { formatDate, formatDateTime, type DateKey } from '../domain/dates'
 import {
   can,
@@ -13,6 +14,7 @@ import {
 } from '../domain/ncr'
 import { CloseForm, DecisionForm, ReasonForm } from './Actions'
 import { AgeBadge, StatusChip } from './Badges'
+import { CapaBox, OpenCapaForm } from './NcrCapa'
 import { PhotoGallery, type PhotoItem } from './Photos'
 
 interface NcrDetailProps {
@@ -20,16 +22,21 @@ interface NcrDetailProps {
   photos: PhotoItem[]
   people: string[]
   today: DateKey
+  /** NCR ทั้งหมด (ใช้บอกขั้นถัดไปของ CAPA) */
+  ncrs: Ncr[]
+  capaInfo: NcrCapaInfo
   onDecide: (decision: DecisionInput) => Promise<void>
   onClose: (values: CloseFormValues) => Promise<void>
   onCancelNcr: (values: ReasonFormValues) => Promise<void>
   onReopen: (values: ReasonFormValues) => Promise<void>
+  onOpenCapa: (owner: string) => Promise<void>
+  onLinkCapa: (capa: Capa) => Promise<void>
 }
 
-type Panel = 'redecide' | 'cancel' | 'reopen' | null
+type Panel = 'redecide' | 'cancel' | 'reopen' | 'capa' | null
 
 /** หน้า NCR หนึ่งใบ: ซ้าย = ข้อมูลที่บันทึก, กลาง = ปัญหา ขั้นถัดไป และประวัติ */
-export function NcrDetail({ ncr, photos, people, today, onDecide, onClose, onCancelNcr, onReopen }: NcrDetailProps) {
+export function NcrDetail({ ncr, photos, people, today, ncrs, capaInfo, onDecide, onClose, onCancelNcr, onReopen, onOpenCapa, onLinkCapa }: NcrDetailProps) {
   const [panel, setPanel] = useState<Panel>(null)
   // ฟอร์มเริ่มใหม่ทุกครั้งที่ NCR เปลี่ยน
   const version = ncr.updatedAt
@@ -38,8 +45,15 @@ export function NcrDetail({ ncr, photos, people, today, onDecide, onClose, onCan
     setPanel(null)
   }
 
+  // ใบที่ยกเลิกไม่นับเป็นการเกิดซ้ำ ไม่แนะนำและไม่ผูก CAPA — เห็นแค่ CAPA ที่เคยอยู่
+  const cancelled = ncr.status === 'cancelled'
+  const info = cancelled ? { ...capaInfo, recent: [], active: null, reasons: [] } : capaInfo
+  const canOpenCapa = !cancelled && !info.capa
+
   let action = null
-  if (panel === 'cancel' || panel === 'reopen') {
+  if (panel === 'capa') {
+    action = <OpenCapaForm key={`capa-${version}`} ncr={ncr} people={people} onSubmit={done(onOpenCapa)} onCancel={() => setPanel(null)} />
+  } else if (panel === 'cancel' || panel === 'reopen') {
     action = (
       <ReasonForm
         key={`${panel}-${version}`}
@@ -153,10 +167,17 @@ export function NcrDetail({ ncr, photos, people, today, onDecide, onClose, onCan
             </section>
           )}
 
+          <CapaBox info={info} ncrs={ncrs} today={today} onOpen={panel === null ? () => setPanel('capa') : undefined} onLink={onLinkCapa} />
+
           {action}
 
           {panel === null && (
             <div className="more-actions">
+              {canOpenCapa && info.reasons.length === 0 && (
+                <button type="button" onClick={() => setPanel('capa')}>
+                  เปิด CAPA
+                </button>
+              )}
               {ncr.status === 'dispositioned' && (
                 <button type="button" onClick={() => setPanel('redecide')}>
                   แก้การตัดสิน
