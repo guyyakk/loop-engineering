@@ -92,5 +92,5 @@ None
 ## Human decision needed
 
 1. ทำแล้ว 2026-12-08: ผู้ใช้สั่ง push — `25d8192` ขึ้นไปพร้อม `1cc2932` และ GitHub Actions run 48068539780 ผ่านทุกขั้นรวม Lint จึงปิด [openloops-11-eslint](2026-10-29-openloops-11-eslint.md) เป็น `เสร็จ` (เดิม spec 11 ค้าง `กำลังทำ` เพราะ AC3 รอ CI บน GitHub)
-2. แถว RETRO ของ qms-1 ใน branch `claude/qms-development-ede90e` ยังเขียนว่า "ยังไม่ปรับ — รอผู้ใช้ตัดสินใจ" — เมื่อรวมงานนี้แล้วให้เปลี่ยนเป็น "ปรับแล้ว" พร้อมลิงก์มาที่ spec นี้ และให้ qms-1 ใช้แถว `CI ในเครื่อง` แทน `Not run` (ci-local อ่าน job qms ได้แล้ว) — ลองรวมในสำเนา (`git merge-file` กับฐาน `25d8192`): `verify.yml` รวมได้ไม่ชนและ ci-local อ่านผลรวมได้ครบ 3 job; `docs/HUMAN_CHECKS.md` ชน 1 จุดที่บรรทัดบอกโฟลเดอร์ (ใช้บรรทัดของ QMS แล้วเก็บหัวข้อ "หลัง push" ไว้); `docs/RETRO.md` ชน 1 จุดเพราะต่อท้ายตารางทั้งคู่ (เก็บทั้งสองแถว)
+2. ทำแล้ว 2026-12-17: session QMS รวม main เข้า branch `claude/qms-development-ede90e` และทำตามข้อนี้ครบ — แถว RETRO ของ qms-1 เป็น "ปรับแล้ว" พร้อมลิงก์มาที่ spec นี้, `docs/HUMAN_CHECKS.md` และ `docs/RETRO.md` เก็บทั้งสองฝั่ง, QMS spec 1–2 ใช้แถว `CI ในเครื่อง` แทน `Not run` — แล้วผู้ใช้สั่ง merge PR #2 เข้า main เป็น `a0163b2` (CI บน GitHub ผ่านทั้ง 4 job)
 3. ทำแล้ว 2026-12-08: ผู้ใช้สั่ง commit แล้วรวมเข้า main แบบ fast-forward และ push (`209eaae..1cc2932`)
