@@ -59,6 +59,18 @@ jobs:
         working-directory: apps/canslim
         run: node bin/canslim.js --demo --html canslim-demo.html
 
+  # --- apps-script (MOM: Google Apps Script ทดสอบด้วยบริการ Google จำลอง ไม่เรียกเน็ต) ---
+  mom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify MOM Apps Script
+        working-directory: apps-script
+        run: node tools/verify.js
+
   # --- กติกาของ Loop Engineering ที่ตรวจด้วยเครื่องได้ (docs/LOOP_WORKFLOW.md) ---
   docs:
     runs-on: ubuntu-latest

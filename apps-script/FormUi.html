@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap">
+<style>
+  /*
+   * เลย์เอาต์: ซ้าย = ข้อมูลที่กรอกตอนเริ่มประชุม (ชื่อเรื่อง เวลา บทบาท ผู้เข้าร่วม วาระ)
+   *           กลาง = สิ่งที่จดระหว่างประชุม (งาน ใคร เสร็จเมื่อไหร่ มติ ประเด็นค้าง)
+   * ช่องกรอกสูงอย่างน้อย 42px และตัวอักษร 16px — แตะด้วยนิ้ว/เขียนด้วย Apple Pencil ได้สะดวก
+   * และ iPad จะไม่ซูมหน้าเองตอนแตะช่อง (Safari ซูมเมื่อตัวอักษรเล็กกว่า 16px)
+   */
+  :root {
+    --bg:#f3f5f9; --card:#fff; --ink:#1f2933; --sub:#52606d; --muted:#8a96a3;
+    --line:#e3e8ef; --line2:#cfd7e2;
+    --blue:#1971c2; --blue-d:#145da0; --blue-50:#eef6ff; --blue-100:#d0e6fb;
+    --red:#c92a2a; --red-50:#fff1f1; --amber:#a35200; --amber-50:#fff4e0;
+    --green:#2b8a3e; --green-50:#ebfbee;
+    --r:14px; --shadow:0 1px 2px rgba(16,24,40,.04), 0 2px 6px rgba(16,24,40,.05);
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { font-family:'Sarabun', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size:15px;
+    line-height:1.45; color:var(--ink); background:var(--bg); -webkit-text-size-adjust:100%; }
+  button { font-family:inherit; }
+  [hidden] { display:none !important; }
+
+  /* ---------- แถบบน ---------- */
+  .top { position:sticky; top:0; z-index:20; background:rgba(255,255,255,.94);
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .top-in { max-width:1440px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; gap:12px; }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
+  .logo { width:38px; height:38px; border-radius:10px; background:var(--blue); color:#fff; flex:none;
+    display:grid; place-items:center; font-weight:700; font-size:18px; }
+  .brand h1 { margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:8px; }
+  .pill { background:var(--blue-50); color:var(--blue); border-radius:999px; padding:1px 10px;
+    font-size:12.5px; font-weight:600; }
+  .pill:empty { display:none; }
+  .meta { font-size:12.5px; color:var(--muted); display:flex; flex-wrap:wrap; gap:4px 10px; }
+  .meta span:empty { display:none; }
+  .btn { min-height:44px; padding:0 18px; border-radius:11px; border:1px solid var(--line2); background:#fff;
+    color:var(--ink); font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap;
+    transition:background .15s, border-color .15s; }
+  .btn:hover { background:#f6f8fb; }
+  .btn.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .btn.primary:hover { background:var(--blue-d); }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+
+  /* ---------- สองคอลัมน์ ---------- */
+  .wrap { max-width:1440px; margin:0 auto; padding:20px; display:grid;
+    grid-template-columns:360px minmax(0,1fr); gap:20px; align-items:start; }
+  .side { position:sticky; top:84px; max-height:calc(100vh - 104px); overflow:auto;
+    display:flex; flex-direction:column; gap:16px; padding:0 2px 4px; scrollbar-width:thin; }
+  .main { display:flex; flex-direction:column; gap:16px; min-width:0; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r);
+    box-shadow:var(--shadow); padding:18px; }
+  .card h2 { margin:0 0 14px; font-size:15px; font-weight:700; color:var(--ink);
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .card h2 small { font-size:12.5px; font-weight:500; color:var(--muted); }
+  .ico { width:26px; height:26px; border-radius:8px; background:var(--blue-50); color:var(--blue);
+    display:inline-grid; place-items:center; font-size:14px; flex:none; }
+
+  label { display:block; font-size:13px; font-weight:600; color:var(--sub); margin:0 0 5px; }
+  label .opt { font-weight:400; color:var(--muted); }
+  .f { margin-bottom:14px; }
+  .f:last-child { margin-bottom:0; }
+  .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  input, select, textarea { width:100%; min-width:0; min-height:44px; padding:9px 12px; border:1px solid var(--line2);
+    border-radius:10px; font:inherit; font-size:16px; color:var(--ink); background:#fff;
+    transition:border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--blue);
+    box-shadow:0 0 0 3px var(--blue-100); }
+  textarea { resize:vertical; min-height:96px; line-height:1.55; }
+  #title { font-size:18px; font-weight:600; }
+  .hint { font-size:12.5px; color:var(--muted); margin-top:10px; }
+  .warn { color:var(--red); }
+
+  /* ---------- ผู้เข้าร่วม ---------- */
+  .dept { border:1px solid var(--line); border-radius:11px; padding:10px 12px; margin-bottom:8px; background:#fbfcfe; }
+  .dept[open] { background:#fff; }
+  .dept summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; font-size:14.5px;
+    min-height:28px; }
+  .dept summary::-webkit-details-marker { display:none; }
+  .dept summary::before { content:'›'; color:var(--muted); font-size:18px; width:10px; transition:transform .15s; }
+  .dept[open] summary::before { transform:rotate(90deg); }
+  .dept .muted { color:var(--muted); font-weight:400; font-size:12.5px; }
+  .dept .pick { margin-left:auto; font-size:12px; color:var(--muted); }
+  .dept .pick.has { background:var(--blue); color:#fff; border-radius:999px; padding:1px 9px; font-weight:700; }
+  .people { display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin-top:10px; }
+  .chip { border:1px solid var(--line2); border-radius:999px; padding:7px 13px; font-size:14px; cursor:pointer;
+    background:#fff; user-select:none; -webkit-user-select:none; transition:background .12s, color .12s; }
+  .chip:hover { border-color:var(--blue); }
+  .chip.on { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600; }
+  .chip.on::before { content:'✓ '; }
+  .alldept { font-size:13px; color:var(--blue); cursor:pointer; font-weight:600; text-decoration:none; padding:4px 2px; }
+  #addPersonToggle { display:inline-block; margin-top:6px; }
+  .addbox { border:1px dashed var(--blue); border-radius:11px; padding:14px; margin-top:10px; background:var(--blue-50); }
+  .addbox .acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+
+  /* ---------- สิ่งที่ต้องทำ ---------- */
+  .sec-head { display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .sec-head h2 { margin:0; font-size:19px; }
+  .count { background:var(--blue); color:#fff; border-radius:999px; font-size:13px; font-weight:700; padding:1px 10px; }
+  .sec-head .rule { margin-left:auto; font-size:12.5px; color:var(--muted); }
+  .item { position:relative; border:1px solid var(--line); border-radius:13px; background:#fff;
+    padding:14px 14px 14px 58px; margin-bottom:12px; transition:border-color .15s, box-shadow .15s; }
+  .item:focus-within { border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-50); }
+  .item .n { position:absolute; left:16px; top:40px; width:30px; height:30px; border-radius:50%;
+    background:var(--blue-50); color:var(--blue); font-weight:700; font-size:14px; display:grid; place-items:center; }
+  .item .del { position:absolute; right:8px; top:5px; width:34px; height:32px; border:0; border-radius:10px;
+    background:transparent; color:var(--muted); font-size:22px; line-height:1; cursor:pointer; }
+  .item .del:hover { background:var(--red-50); color:var(--red); }
+  .item .task { font-size:17px; font-weight:600; }
+  .item .note { margin-top:0; }
+  .item .lnote { margin-top:10px; }
+  .item .grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto; gap:10px; margin-top:12px; }
+  .seg { display:flex; border:1px solid var(--line2); border-radius:10px; overflow:hidden; height:44px; background:#fff; }
+  .seg button { flex:1; border:0; border-left:1px solid var(--line2); background:#fff; padding:0 13px;
+    font-size:14.5px; font-weight:600; color:var(--sub); cursor:pointer; }
+  .seg button:first-child { border-left:0; }
+  .seg button.on[data-v="High"] { background:var(--red-50); color:var(--red); }
+  .seg button.on[data-v="Medium"] { background:var(--amber-50); color:var(--amber); }
+  .seg button.on[data-v="Low"] { background:#eef1f4; color:var(--ink); }
+  .add { width:100%; min-height:54px; border:1.5px dashed var(--line2); border-radius:13px; background:transparent;
+    color:var(--blue); font-size:16px; font-weight:700; cursor:pointer; transition:background .15s, border-color .15s; }
+  .add:hover { background:var(--blue-50); border-color:var(--blue); }
+  .after { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:16px; align-items:start; }
+
+  /* ---------- ข้อความแจ้ง ---------- */
+  .msg { display:none; padding:13px 16px; border-radius:12px; font-size:14.5px; white-space:pre-wrap; border:1px solid; }
+  .msg.err { background:var(--red-50); border-color:#ffc9c9; color:var(--red); }
+  .msg.ok { background:var(--green-50); border-color:#b2f2bb; color:var(--green); }
+
+  /* ---------- หน้าต่างลอย (ยืนยัน / ผลลัพธ์) ----------
+     ห้ามใช้ window.confirm() เพราะ iframe ของ Apps Script ไม่อนุญาต จึงทำหน้าต่างเอง
+     แตะพื้นหลังแล้วไม่ปิด — ปุ่มยกเลิกบางกรณีมีผลจริง (เช่นทิ้งข้อมูลสำรอง) ต้องกดตั้งใจเท่านั้น */
+  .modal { position:fixed; inset:0; z-index:50; background:rgba(15,23,42,.45); display:none;
+    align-items:center; justify-content:center; padding:20px; }
+  .modal.open { display:flex; }
+  #confirm { z-index:60; }
+  .dialog { background:#fff; border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,.25); width:min(560px,100%);
+    max-height:calc(100vh - 40px); overflow:auto; padding:24px; font-size:15px; line-height:1.75; }
+  .dialog.wide { width:min(1120px,100%); }
+  .dialog .acts { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:20px; }
+  .dlg-head { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .dlg-head h3 { margin:0; font-size:19px; color:var(--green); flex:1; }
+  .x { width:40px; height:40px; border:0; border-radius:10px; background:#f1f3f5; font-size:22px; cursor:pointer; }
+  .dialog .row { margin:12px 0; }
+  .res { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:20px; align-items:start; margin-top:4px; }
+  .res-img { background:#eef1f6; border-radius:12px; padding:12px; min-height:220px; display:grid; place-items:center; }
+  .res-img.busy img { opacity:.5; transition:opacity .2s; }
+  .shot { display:block; max-width:100%; max-height:64vh; margin:0 auto; border-radius:6px;
+    box-shadow:0 2px 12px rgba(15,23,42,.15); background:#fff; }
+  .res-label { font-weight:700; font-size:14px; color:var(--sub); margin-bottom:10px; }
+  .themes { display:flex; flex-wrap:wrap; gap:8px; }
+  .sw { width:34px; height:34px; border-radius:50%; border:3px solid #fff; padding:0; cursor:pointer;
+    box-shadow:0 0 0 1px var(--line2); }
+  .sw.on { box-shadow:0 0 0 3px var(--ink); }
+  .sw-custom { display:flex; align-items:center; gap:10px; margin:14px 0 18px; font-size:14px; font-weight:600;
+    color:var(--sub); cursor:pointer; }
+  .sw-custom input { width:42px; height:42px; min-height:0; padding:2px; border-radius:10px; cursor:pointer; }
+  .sw-custom.on input { box-shadow:0 0 0 3px var(--ink); }
+  .save-img { width:100%; }
+  .linebox summary { cursor:pointer; font-weight:600; color:var(--sub); }
+  #rText { margin-top:8px; height:160px; font-family:ui-monospace, monospace; font-size:13px; }
+
+  /* ---------- จอเล็ก ----------
+     iPad แนวตั้ง (≈820px) ยังคงสองคอลัมน์ ซ้ายข้อมูลประชุม กลางงาน ตามที่ใช้จริงระหว่างประชุม
+     ต่ำกว่า 760px (มือถือ) ถึงเรียงลงมาคอลัมน์เดียว */
+  @media (max-width: 1100px) {
+    .wrap { grid-template-columns:290px minmax(0,1fr); padding:14px; gap:14px; }
+    .side { top:78px; max-height:calc(100vh - 92px); }
+    .card { padding:16px; }
+    .after { grid-template-columns:1fr; }
+  }
+  @media (max-width: 960px) {
+    .item .grid { grid-template-columns:1fr 1fr; }
+    .item .grid > :last-child { grid-column:1 / -1; }
+  }
+  @media (max-width: 760px) {
+    .res { grid-template-columns:1fr; }
+    .wrap { grid-template-columns:1fr; }
+    .side { position:static; max-height:none; overflow:visible; padding:0; }
+  }
+  @media (max-width: 560px) {
+    .top-in { flex-wrap:wrap; padding:10px 14px; }
+    .brand { flex-basis:100%; }
+    .top .btn { flex:1; }
+    .item { padding:14px; }
+    .item .n { position:static; margin-bottom:8px; }
+    .dialog { padding:18px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div style="min-width:0">
+        <h1>บันทึกการประชุม <span id="mid" class="pill"></span></h1>
+        <div class="meta"><span id="status">กำลังโหลด…</span><span id="backup"></span><span id="build"></span></div>
+      </div>
+    </div>
+    <button class="btn" id="bSave" onclick="save(false)">บันทึกร่าง</button>
+    <button class="btn primary" id="bDone" onclick="finish()">ปิดประชุม &amp; สร้างรูป</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ซ้าย: กรอกตอนเริ่มประชุม -->
+  <aside class="side">
+    <section class="card">
+      <h2><span class="ico">📋</span>ข้อมูลประชุม</h2>
+      <div class="f"><label for="title">ชื่อการประชุม *</label><input id="title"></div>
+      <div class="f"><label for="date">วันที่ *</label><input id="date" type="date"></div>
+      <div class="f two">
+        <div><label for="start_time">เริ่ม</label><input id="start_time" type="time"></div>
+        <div><label for="end_time">จบ</label><input id="end_time" type="time"></div>
+      </div>
+      <div class="f"><label for="location">สถานที่</label><input id="location"></div>
+      <div class="f"><label for="chair">ประธาน</label><select id="chair"></select></div>
+      <div class="f"><label for="note_taker">ผู้จดบันทึก *</label><select id="note_taker"></select></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ico">👥</span>ผู้เข้าร่วม <small id="peopleTotal">ยังไม่ได้เลือกใคร</small></h2>
+      <div id="people"></div>
+      <a id="addPersonToggle" class="alldept" onclick="toggleAddPerson(true)">+ มีคนมาเพิ่ม พิมพ์ชื่อเข้าไปเลย</a>
+      <div id="addPerson" class="addbox" hidden>
+        <div class="f"><label for="newName">ชื่อ นามสกุล *</label><input id="newName"></div>
+        <div class="f"><label for="newDept">แผนก <span class="opt">(ไม่บังคับ)</span></label>
+          <input id="newDept" list="deptList"></div>
+        <datalist id="deptList"></datalist>
+        <div class="acts">
+          <button class="btn primary" id="btnAddPerson" onclick="submitNewPerson()">เพิ่มและเลือก</button>
+          <button class="btn" onclick="toggleAddPerson(false)">ปิด</button>
+        </div>
+        <div id="addPersonMsg" class="hint"></div>
+      </div>
+      <div id="dupWarn" class="hint warn"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ico">🗂</span>วาระการประชุม <small>บรรทัดละ 1 วาระ</small></h2>
+      <textarea id="agenda"></textarea>
+    </section>
+  </aside>
+
+  <!-- กลาง: จดระหว่างประชุม -->
+  <main class="main">
+    <div id="msg" class="msg"></div>
+
+    <section class="card">
+      <div class="sec-head">
+        <h2><span class="ico">✅</span>สิ่งที่ต้องทำ</h2>
+        <span id="itemCount" class="count">0</span>
+        <span class="rule">หนึ่งงาน = หนึ่งคนรับผิดชอบ</span>
+      </div>
+      <div id="rows"></div>
+      <button class="add" onclick="addItem()">+ เพิ่มงาน</button>
+      <div class="hint">กด Enter ในช่อง "ทำอะไร" เพื่อไปงานถัดไป · งานใหม่ใช้วันเสร็จเดียวกับงานก่อนหน้าให้อัตโนมัติ</div>
+    </section>
+
+    <section class="card">
+      <h2><span class="ico">⚖️</span>มติที่ประชุม <small>บรรทัดละ 1 ข้อ</small></h2>
+      <textarea id="decisions"></textarea>
+    </section>
+
+    <div class="after">
+      <section class="card">
+        <h2><span class="ico">⏳</span>ประเด็นค้าง / ความเสี่ยง <small>บรรทัดละ 1 ข้อ</small></h2>
+        <textarea id="open_issues"></textarea>
+      </section>
+      <section class="card">
+        <h2><span class="ico">📅</span>ประชุมครั้งถัดไป</h2>
+        <input id="next_meeting_at" type="datetime-local">
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- หน้าต่างยืนยัน -->
+<div id="confirm" class="modal" role="dialog" aria-modal="true">
+  <div class="dialog">
+    <div id="confirmText"></div>
+    <div class="acts">
+      <button class="btn" onclick="confirmNo()">ยกเลิก</button>
+      <button class="btn primary" id="confirmOk" onclick="confirmYes()">ยืนยัน</button>
+    </div>
+  </div>
+</div>
+
+<!-- หน้าต่างผลลัพธ์หลังปิดประชุม: ดูรูป เลือกสี แล้วกดบันทึก -->
+<div id="result" class="modal" role="dialog" aria-modal="true">
+  <div class="dialog wide">
+    <div class="dlg-head">
+      <h3>✅ ปิดประชุมเรียบร้อย</h3>
+      <button class="x" title="ปิดหน้าต่างนี้" onclick="closeResult()">×</button>
+    </div>
+    <div class="row" id="rClosed"></div>
+    <div class="res">
+      <div class="res-img" id="rImage"></div>
+      <div class="res-side">
+        <div class="res-label">สีของรูป <span id="themeName" class="opt"></span></div>
+        <div id="themes" class="themes"></div>
+        <label class="sw-custom" id="customWrap">
+          <input type="color" id="customColor" oninput="onCustomColor()"><span>เลือกสีเอง</span>
+        </label>
+        <button class="btn primary save-img" id="bSaveImg" onclick="saveImage()">บันทึกรูปลง Drive</button>
+        <div id="rSaved" class="hint"></div>
+        <div class="hint">iPad / มือถือ: กดค้างที่รูป → บันทึกรูปภาพ แล้วส่งเข้า LINE<br>
+          คอม: คลิกขวาที่รูป → Save image as</div>
+      </div>
+    </div>
+    <details class="row linebox">
+      <summary>ข้อความสำหรับวางในกลุ่ม LINE</summary>
+      <textarea id="rText"></textarea>
+      <div style="margin-top:8px">
+        <button class="btn" onclick="copyLine()">คัดลอกข้อความ</button>
+        <span id="rCopied" style="color:var(--green);font-size:13px"></span>
+      </div>
+    </details>
+    <div class="acts">
+      <button class="btn" onclick="closeResult()">กลับไปแก้ไข</button>
+      <button class="btn primary" onclick="askNewMeeting()">เริ่มประชุมใหม่</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var PEOPLE = [], MEETING_ID = '', DIRTY = false;
+var MEETING_UPDATED_AT = '';  // เวลาที่บันทึกล่าสุดของประชุมที่เปิดอยู่ ใช้กันเขียนทับกัน
+var FORCE_SAVE = false;       // true เมื่อผู้ใช้ยืนยันว่าจะบันทึกทับทั้งที่ข้อมูลชนกัน
+
+function el(id) { return document.getElementById(id); }
+function show(kind, text) {
+  var m = el('msg');
+  m.className = 'msg ' + kind;
+  m.textContent = text;
+  m.style.display = text ? 'block' : 'none';
+  if (text) window.scrollTo(0, 0);
+}
+function setStatus(t) { el('status').textContent = t; }
+
+function escAttr(s) {
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+var NO_DEPT = 'ไม่ระบุแผนก';
+
+/** จัดรายชื่อเป็นกลุ่มตามแผนก — คืน { แผนก: [ชื่อ, ...] } */
+function groupPeople() {
+  var groups = {};
+  PEOPLE.forEach(function (p) {
+    var d = String(p.department || '').trim() || NO_DEPT;
+    if (!groups[d]) groups[d] = [];
+    groups[d].push(p.name);
+  });
+  Object.keys(groups).forEach(function (d) {
+    groups[d].sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+  });
+  return groups;
+}
+
+function deptNames() {
+  var groups = groupPeople();
+  var keys = Object.keys(groups).sort();
+  // "ไม่ระบุแผนก" ไว้ท้ายสุดเสมอ
+  var i = keys.indexOf(NO_DEPT);
+  if (i > -1) { keys.splice(i, 1); keys.push(NO_DEPT); }
+  return keys;
+}
+
+/** dropdown เลือกคน — แยก optgroup ตามแผนกเช่นกัน จะได้หาชื่อเจอเมื่อทีมใหญ่ */
+function personOptions(selected) {
+  var groups = groupPeople();
+  var s = '<option value=""></option>';
+  deptNames().forEach(function (d) {
+    s += '<optgroup label="' + escAttr(d) + '">';
+    groups[d].forEach(function (n) {
+      s += '<option value="' + escAttr(n) + '"' + (n === selected ? ' selected' : '') +
+           '>' + escAttr(n) + '</option>';
+    });
+    s += '</optgroup>';
+  });
+  return s;
+}
+
+/**
+ * รายชื่อผู้เข้าร่วมแบบพับตามแผนก
+ * ทีมที่มีคนเยอะจะเลื่อนหาไม่ไหวถ้าเรียงชิปยาวเป็นพรืด จึงพับไว้และบอกจำนวนที่เลือกไว้ที่หัวกลุ่ม
+ */
+function renderPeople(selected) {
+  var groups = groupPeople();
+  var box = el('people');
+  box.innerHTML = '';
+  var collapse = PEOPLE.length > 12; // ทีมเล็กเปิดไว้เลย จะได้ไม่ต้องกดเพิ่ม
+
+  deptNames().forEach(function (dept) {
+    var picked = groups[dept].filter(function (n) { return selected.indexOf(n) > -1; }).length;
+
+    var wrap = document.createElement('details');
+    wrap.className = 'dept';
+    wrap.open = !collapse || picked > 0;
+
+    var sum = document.createElement('summary');
+    var head = document.createElement('span');
+    head.innerHTML = '<b>' + escAttr(dept) + '</b> <span class="muted">' +
+                     groups[dept].length + ' คน</span>';
+    var badge = document.createElement('span');
+    badge.className = 'pick';
+    sum.appendChild(head);
+    sum.appendChild(badge);
+    wrap.appendChild(sum);
+
+    var row = document.createElement('div');
+    row.className = 'people';
+    groups[dept].forEach(function (name) {
+      var d = document.createElement('div');
+      d.className = 'chip' + (selected.indexOf(name) > -1 ? ' on' : '');
+      d.textContent = name;
+      d.dataset.name = name;
+      d.onclick = function () {
+        d.classList.toggle('on');
+        markDirty();
+        updatePickCounts();
+      };
+      row.appendChild(d);
+    });
+
+    var all = document.createElement('a');
+    all.className = 'alldept';
+    all.textContent = 'เลือกทั้งแผนก';
+    all.onclick = function () {
+      var chips = [].slice.call(row.querySelectorAll('.chip'));
+      var turnOn = chips.some(function (c) { return !c.classList.contains('on'); });
+      chips.forEach(function (c) { c.classList.toggle('on', turnOn); });
+      markDirty();
+      updatePickCounts();
+    };
+    row.appendChild(all);
+
+    wrap.appendChild(row);
+    box.appendChild(wrap);
+  });
+
+  updatePickCounts();
+}
+
+/** อัปเดตตัวเลข "เลือกแล้ว n" ที่หัวกลุ่ม เพื่อให้กลุ่มที่พับอยู่ก็ยังรู้ว่าเลือกใครไว้ */
+function updatePickCounts() {
+  [].slice.call(document.querySelectorAll('#people .dept')).forEach(function (wrap) {
+    var n = wrap.querySelectorAll('.chip.on').length;
+    var badge = wrap.querySelector('.pick');
+    badge.textContent = n ? 'เลือกแล้ว ' + n : '';
+    badge.className = 'pick' + (n ? ' has' : '');
+  });
+  var total = document.querySelectorAll('#people .chip.on').length;
+  el('peopleTotal').textContent = total ? 'เลือกไว้ ' + total + ' คน' : 'ยังไม่ได้เลือกใคร';
+}
+
+var PRI = [['High', 'สูง'], ['Medium', 'กลาง'], ['Low', 'ต่ำ']];
+
+/**
+ * การ์ดงานหนึ่งใบ = หนึ่งงาน หนึ่งคน
+ * ความสำคัญเป็นปุ่มสามปุ่มแทน dropdown — แตะครั้งเดียวจบ เหมาะกับนิ้วและปากกา
+ */
+function addRow(item) {
+  item = item || {};
+  var box = el('rows');
+  // งานใหม่หยิบกำหนดเสร็จของงานสุดท้ายมาใช้ จะได้ไม่ต้องเลือกวันซ้ำ ๆ ระหว่างประชุม
+  var due = item.due_date || lastDue();
+  var pri = item.priority || 'Medium';
+  var row = document.createElement('div');
+  row.className = 'item';
+  row.innerHTML =
+    '<span class="n">' + (box.children.length + 1) + '</span>' +
+    '<button class="del" title="ลบงานนี้" onclick="delRow(this)">×</button>' +
+    '<label>ทำอะไร *</label>' +
+    '<input class="task" value="' + escAttr(item.task) + '">' +
+    '<label class="lnote">ต้องใช้อะไร / รออะไรอยู่ <span class="opt">(ไม่บังคับ)</span></label>' +
+    '<input class="note" value="' + escAttr(item.note) + '">' +
+    '<div class="grid">' +
+      '<div><label>ใคร *</label><select class="owner">' + personOptions(item.owner) + '</select></div>' +
+      '<div><label>เสร็จเมื่อไหร่ *</label><input class="due" type="date" value="' + escAttr(due) + '"></div>' +
+      '<div><label>ความสำคัญ</label><div class="seg pri" data-value="' + escAttr(pri) + '">' +
+        PRI.map(function (x) {
+          return '<button type="button" data-v="' + x[0] + '"' + (x[0] === pri ? ' class="on"' : '') + '>' +
+                 x[1] + '</button>';
+        }).join('') +
+      '</div></div>' +
+    '</div>';
+  box.appendChild(row);
+
+  // ผู้รับผิดชอบที่ไม่อยู่ในทะเบียน (เช่นกู้คืนจากสำรอง) ต้องยังเลือกค้างไว้ ไม่ใช่หายเงียบ ๆ
+  var sel = row.querySelector('.owner');
+  if (item.owner && sel.value !== item.owner) {
+    var o = document.createElement('option');
+    o.value = o.textContent = item.owner;
+    sel.appendChild(o);
+    sel.value = item.owner;
+  }
+
+  var seg = row.querySelector('.pri');
+  [].slice.call(seg.querySelectorAll('button')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      seg.dataset.value = btn.dataset.v;
+      [].slice.call(seg.children).forEach(function (b2) { b2.classList.toggle('on', b2 === btn); });
+      markDirty();
+    });
+  });
+
+  // Enter ในช่อง "ทำอะไร" = ไปงานถัดไป (ไม่มีก็สร้างใหม่) จดต่อเนื่องได้โดยไม่ต้องจับเมาส์
+  row.querySelector('.task').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    var next = row.nextElementSibling || addRow();
+    next.querySelector('.task').focus();
+  });
+
+  updateCount();
+  return row;
+}
+
+/** ปุ่ม + เพิ่มงาน: สร้างการ์ดใหม่แล้วพาไปพิมพ์ทันที */
+function addItem() {
+  var row = addRow();
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.querySelector('.task').focus();
+  markDirty();
+}
+
+/** ตัวเลขข้างหัวข้อ = งานที่เขียนแล้ว (การ์ดว่างไม่นับ) */
+function updateCount() {
+  var n = 0;
+  [].slice.call(el('rows').querySelectorAll('.task')).forEach(function (t) { if (t.value.trim()) n++; });
+  el('itemCount').textContent = n;
+}
+
+function lastDue() {
+  var d = el('rows').querySelectorAll('.due');
+  if (d.length) return d[d.length - 1].value;
+  return el('date').value || '';
+}
+
+function delRow(btn) {
+  btn.closest('.item').remove();
+  renumber();
+  markDirty();
+}
+
+function renumber() {
+  var rows = el('rows').children;
+  for (var i = 0; i < rows.length; i++) rows[i].querySelector('.n').textContent = i + 1;
+  updateCount();
+}
+
+function collect() {
+  var attendees = [];
+  var chips = document.querySelectorAll('#people .chip.on');
+  for (var i = 0; i < chips.length; i++) attendees.push(chips[i].dataset.name);
+
+  var items = [];
+  var rows = el('rows').children;
+  for (var j = 0; j < rows.length; j++) {
+    var r = rows[j];
+    var task = r.querySelector('.task').value.trim();
+    var owner = r.querySelector('.owner').value;
+    var due = r.querySelector('.due').value;
+    // ข้ามแถวที่ยังไม่ได้กรอกอะไรเลย — วันที่ไม่นับ เพราะระบบเติมให้อัตโนมัติทุกแถวใหม่
+    if (!task && !owner) continue;
+    items.push({
+      task: task, owner: owner, due_date: due,
+      priority: r.querySelector('.pri').dataset.value,
+      note: r.querySelector('.note').value.trim()
+    });
+  }
+
+  return {
+    meeting_id: MEETING_ID,
+    updated_at: MEETING_UPDATED_AT,
+    force: FORCE_SAVE,
+    title: el('title').value.trim(),
+    date: el('date').value,
+    start_time: el('start_time').value,
+    end_time: el('end_time').value,
+    location: el('location').value.trim(),
+    chair: el('chair').value,
+    note_taker: el('note_taker').value,
+    attendees: attendees,
+    agenda: el('agenda').value,
+    decisions: el('decisions').value,
+    open_issues: el('open_issues').value,
+    next_meeting_at: el('next_meeting_at').value,
+    items: items
+  };
+}
+
+/* ---- สำรองร่างไว้ในเครื่อง ----
+   ระหว่างประชุมถ้าเผลอปิดแท็บ รีเฟรช หรือเน็ตหลุดก่อนกดบันทึก สิ่งที่พิมพ์จะหายหมด
+   จึงเก็บสำเนาลงเบราว์เซอร์ทุกครั้งที่แก้ (หน่วง 0.8 วินาที) และถามกู้คืนตอนเปิดหน้าใหม่
+   สำรองนี้อยู่ในเครื่องนี้เท่านั้น ไม่ได้ส่งไปไหน และจะถูกลบเมื่อบันทึกขึ้นชีตสำเร็จ */
+var DRAFT_KEY = 'mom-draft-v1';
+var DRAFT_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+var EDIT_SEQ = 0;      // นับจำนวนครั้งที่แก้ ใช้ดูว่ามีการพิมพ์เพิ่มระหว่างรอเซิร์ฟเวอร์ตอบไหม
+var BACKUP_TIMER = null;
+
+function markDirty() {
+  DIRTY = true;
+  updateCount();
+  EDIT_SEQ++;
+  clearTimeout(BACKUP_TIMER);
+  BACKUP_TIMER = setTimeout(backupDraft, 800);
+}
+
+function draftContent() {
+  var d = collect();
+  delete d.meeting_id; delete d.updated_at; delete d.force;
+  return d;
+}
+
+function backupDraft() {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      at: Date.now(), meeting_id: MEETING_ID, data: draftContent()
+    }));
+    var t = new Date();
+    el('backup').textContent = '💾 สำรองในเครื่องแล้ว ' +
+      ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+  } catch (e) {
+    // เบราว์เซอร์บางแบบปิด storage (โหมดไม่ระบุตัวตน) — ใช้งานต่อได้ แค่ไม่มีสำรอง
+    el('backup').textContent = '';
+  }
+}
+
+function readBackup() {
+  try {
+    var b = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+    if (!b || !b.data || Date.now() - b.at > DRAFT_MAX_AGE_MS) return null;
+    return b;
+  } catch (e) { return null; }
+}
+
+function clearBackup() {
+  clearTimeout(BACKUP_TIMER);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  el('backup').textContent = '';
+}
+
+/** ลบสำรองหลังเซิร์ฟเวอร์บันทึกสำเร็จ — ยกเว้นถ้าพิมพ์ต่อระหว่างรอ ซึ่งสำรองนั้นใหม่กว่าในชีต */
+function clearBackupIfUnchanged(seqAtSend) {
+  if (EDIT_SEQ === seqAtSend) clearBackup();
+}
+
+function hasContent(d) {
+  return !!(d.title || d.location || d.agenda || d.decisions || d.open_issues ||
+            (d.attendees && d.attendees.length) || (d.items && d.items.length));
+}
+
+/** เปิดหน้ามาแล้วเจอสำรองที่ต่างจากข้อมูลในชีต -> ถามว่าจะกู้คืนไหม */
+function offerRestore() {
+  var b = readBackup();
+  if (!b) return;
+  if (!hasContent(b.data) || JSON.stringify(b.data) === JSON.stringify(draftContent())) {
+    clearBackup();
+    return;
+  }
+  var t = new Date(b.at);
+  var when = t.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' +
+             ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+  var h = ['💾 <b>พบข้อมูลที่พิมพ์ค้างไว้แต่ยังไม่ได้บันทึก</b> (สำรองไว้เมื่อ ' + escAttr(when) + ')'];
+  h.push('ประชุม: <b>' + escAttr(b.data.title || '(ยังไม่มีชื่อ)') + '</b> · งาน ' +
+         (b.data.items || []).length + ' รายการ · ผู้เข้าร่วม ' + (b.data.attendees || []).length + ' คน');
+  if (b.meeting_id && MEETING_ID && b.meeting_id !== MEETING_ID) {
+    h.push('⚠ สำรองนี้มาจากประชุม ' + escAttr(b.meeting_id) + ' ถ้ากู้คืนจะใส่ลงประชุม ' +
+           escAttr(MEETING_ID) + ' ที่เปิดอยู่แทน');
+  }
+  h.push('<b>กดยืนยัน</b> = กู้คืนมาใส่ฟอร์ม · <b>กดยกเลิก</b> = ทิ้งสำรองนี้');
+  showConfirm(h.join('<br>'), function () { applyDraft(b.data); }, function () {
+    clearBackup();
+    setStatus('ทิ้งสำรองแล้ว');
+  });
+}
+
+function applyDraft(d) {
+  ['title', 'date', 'start_time', 'end_time', 'location', 'agenda', 'decisions', 'open_issues', 'next_meeting_at']
+    .forEach(function (k) { el(k).value = d[k] || ''; });
+  el('chair').innerHTML = personOptions(d.chair);
+  el('note_taker').innerHTML = personOptions(d.note_taker);
+  renderPeople(d.attendees || []);
+  var missing = (d.attendees || []).filter(function (n) {
+    return !PEOPLE.some(function (p) { return p.name === n; });
+  });
+  el('rows').innerHTML = '';
+  (d.items || []).forEach(addRow);
+  if (!(d.items || []).length) addRow();
+  markDirty();
+  setStatus('กู้คืนแล้ว — ยังไม่ได้บันทึกขึ้นชีต');
+  show('ok', 'กู้คืนข้อมูลแล้ว ตรวจดูแล้วกด "บันทึกร่าง" เพื่อเก็บขึ้นชีต' +
+       (missing.length ? '\n\n⚠ ผู้เข้าร่วมที่ไม่อยู่ในทะเบียนแล้ว เลือกคืนให้ไม่ได้: ' + missing.join(', ') : ''));
+}
+
+function busy(on) {
+  el('bSave').disabled = on;
+  el('bDone').disabled = on;
+}
+
+/**
+ * จัดการ error จากฝั่งเซิร์ฟเวอร์
+ * ถ้าเป็นการชนกันของข้อมูล (มีคนบันทึกคั่นระหว่างที่เราเปิดฟอร์มค้างไว้)
+ * ต้องให้คนตัดสินใจเอง ไม่ใช่ทับเงียบ ๆ หรือทิ้งสิ่งที่เพิ่งพิมพ์ไป
+ */
+function handleFailure(e, retryFn) {
+  busy(false);
+  var msg = String((e && e.message) || e);
+  // ต้องหาแบบ "มีคำนี้อยู่ในข้อความ" ไม่ใช่ "ขึ้นต้นด้วย"
+  // เพราะ Apps Script เติม "Error: " นำหน้าข้อความที่โยนมาจากฝั่งเซิร์ฟเวอร์
+  if (msg.indexOf('CONFLICT') > -1) {
+    setStatus('ข้อมูลชนกัน รอการตัดสินใจ');
+    showConfirm(
+      '⚠ <b>ข้อมูลชนกัน</b><br>' + escAttr(cleanMessage(msg)) +
+      '<br><br><b>กดยืนยัน</b> = บันทึกทับด้วยข้อมูลในหน้านี้ (ข้อมูลที่อีกฝั่งเพิ่งใส่จะหาย)' +
+      '<br><b>กดยกเลิก</b> = ไม่บันทึก · อย่าเพิ่งรีเฟรชถ้ายังไม่ได้บันทึก เพราะสิ่งที่พิมพ์ค้างไว้จะหาย',
+      function () { FORCE_SAVE = true; retryFn(); });
+    return;
+  }
+  setStatus('ไม่สำเร็จ');
+  show('err', 'เกิดข้อผิดพลาด: ' + cleanMessage(msg));
+}
+
+/** ตัดคำนำหน้าที่ระบบเติมมา ให้เหลือแต่ข้อความที่คนอ่านรู้เรื่อง */
+function cleanMessage(msg) {
+  return String(msg)
+    .replace('Error:', '')
+    .replace('Exception:', '')
+    .replace('CONFLICT:', '')
+    .trim();
+}
+
+/** จำเวลาที่บันทึกล่าสุดของประชุมนี้ไว้ เพื่อให้เซิร์ฟเวอร์ตรวจได้ว่าข้อมูลในมือยังใหม่ไหม */
+function afterSave(res) {
+  if (res && res.updated_at !== undefined) MEETING_UPDATED_AT = res.updated_at;
+  FORCE_SAVE = false;
+}
+
+/**
+ * บันทึกร่างระหว่างประชุม โดยไม่ส่งอะไรออกไปข้างนอก
+ * (ฟังก์ชันนี้เคยหายไปตอนรีแฟกเตอร์แผงยืนยัน ทำให้ปุ่มบันทึกร่างตายอยู่หลายเวอร์ชัน
+ *  ตอนนี้ tools/verify.js ตรวจแล้วว่าทุกปุ่มมีฟังก์ชันรองรับจริง)
+ */
+function save(check) {
+  busy(true);
+  setStatus('กำลังบันทึก…');
+  var seq = EDIT_SEQ;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      busy(false);
+      afterSave(res);
+      clearBackupIfUnchanged(seq);
+      MEETING_ID = res.meeting_id;
+      el('mid').textContent = res.meeting_id;
+      if (EDIT_SEQ === seq) DIRTY = false;
+      setStatus('บันทึกล่าสุด ' + res.saved_at);
+      if (check && res.errors.length) {
+        show('err', 'ยังมีจุดที่ต้องแก้\n\n• ' + res.errors.join('\n• '));
+      } else {
+        show('ok', 'บันทึกแล้ว ' + res.item_count + ' งาน');
+      }
+    })
+    .withFailureHandler(function (e) { handleFailure(e, function () { save(check); }); })
+    .formSave(collect(), check);
+}
+
+/* ---- แผงยืนยัน ----
+   ใช้ร่วมกันหลายงาน: ปิดประชุม / ข้อมูลชนกัน / กู้คืนร่าง / เริ่มประชุมใหม่
+   เก็บสิ่งที่จะทำไว้ในตัวแปรแทนการเปลี่ยน onclick ของปุ่ม เพราะการเปลี่ยน onclick
+   ทำให้เคยเกิดบั๊กปุ่มค้างงานเก่าเมื่อผู้ใช้กดยกเลิกจากงานหนึ่งแล้วไปเปิดอีกงาน
+
+   ห้ามใช้ window.confirm(): หน้าเว็บของ Apps Script อยู่ใน iframe แบบ sandbox
+   ที่ไม่มี allow-modals เบราว์เซอร์จะข้าม dialog แล้วคืนค่า false ทันที */
+var CONFIRM_ACTION = null;
+var CONFIRM_CANCEL = null;
+
+function showConfirm(html, action, onCancel) {
+  CONFIRM_ACTION = action;
+  CONFIRM_CANCEL = onCancel || null;
+  el('confirmText').innerHTML = html;
+  el('confirm').classList.add('open');
+  el('confirmOk').focus();
+}
+
+function hideConfirm() {
+  el('confirm').classList.remove('open');
+  CONFIRM_ACTION = null;
+  CONFIRM_CANCEL = null;
+}
+
+function confirmYes() {
+  var action = CONFIRM_ACTION;
+  hideConfirm();
+  if (action) action();
+}
+
+function confirmNo() {
+  var cancel = CONFIRM_CANCEL;
+  hideConfirm();
+  setStatus('ยกเลิกแล้ว');
+  if (cancel) cancel();
+}
+
+/* ---- ปิดประชุม: บันทึก -> ตรวจ -> ยืนยัน -> ประทับเวลาปิด + สร้างรูป ---- */
+
+function finish() {
+  busy(true);
+  hideConfirm();
+  setStatus('กำลังตรวจข้อมูล…');
+  google.script.run
+    .withSuccessHandler(function (pv) {
+      busy(false);
+      afterSave(pv);
+      if (pv.errors.length) {
+        setStatus('ยังส่งไม่ได้');
+        show('err', 'ยังปิดประชุมไม่ได้ ต้องแก้ก่อน\n\n• ' + pv.errors.join('\n• '));
+        return;
+      }
+      show('', '');
+      var h = [];
+      h.push('📸 <b>ปิดประชุมและสร้างรูปสรุป</b>');
+      h.push('มติ <b>' + Number(pv.decision_count) + '</b> ข้อ · งาน <b>' + Number(pv.item_count) + '</b> รายการ');
+      if (pv.already_closed) {
+        h.push('ประชุมนี้ปิดไปแล้วเมื่อ ' + escAttr(pv.closed_at) +
+               ' — รูปใหม่จะติดคำว่า <b>ฉบับแก้ไข</b> และรูปเดิมยังเก็บไว้ใน Drive');
+      } else {
+        h.push('ขั้นถัดไปจะเห็นรูปสรุป เลือกสีได้ก่อนกดบันทึกลง Drive');
+      }
+      if (pv.warnings.length) {
+        h.push('<b>ข้อควรระวัง</b>');
+        h.push('• ' + pv.warnings.map(escAttr).join('<br>• '));
+      }
+      showConfirm(h.join('<br>'), doSend);
+      setStatus('รอการยืนยัน');
+    })
+    .withFailureHandler(function (e) { handleFailure(e, finish); })
+    .webPreview(collect());
+}
+
+function doSend() {
+  busy(true);
+  setStatus('กำลังปิดประชุม…');
+  google.script.run
+    .withSuccessHandler(showResult)
+    .withFailureHandler(function (e) { handleFailure(e, doSend); })
+    .webFinish(collect());
+}
+
+function showResult(r) {
+  busy(false);
+  afterSave(r);
+  if (!r.ok) {
+    setStatus('ยังส่งไม่ได้');
+    show('err', 'ยังปิดประชุมไม่ได้\n\n• ' + r.errors.join('\n• '));
+    return;
+  }
+  DIRTY = false;
+  clearBackup();
+  MEETING_ID = r.meeting_id;
+  el('mid').textContent = r.meeting_id;
+  show('', '');
+  setStatus('ปิดประชุมแล้ว ' + r.meeting_id);
+
+  // ทุกค่าที่มาจากชีตต้อง escape ก่อนต่อเข้า HTML เพราะเป็นข้อความที่คนกรอกเองได้
+  el('rClosed').innerHTML = r.already_closed
+    ? '🔒 ประชุมนี้ปิดไว้ตั้งแต่ ' + escAttr(r.closed_at) + ' — รูปนี้เป็น <b>ฉบับแก้ไข</b> รูปเดิมยังอยู่ใน Drive'
+    : '🔒 ปิดประชุมเมื่อ ' + escAttr(r.closed_at) + ' — เลือกสี กดบันทึก แล้วส่งรูปเข้ากลุ่ม LINE';
+
+  RESULT = { meeting_id: r.meeting_id, model: r.image, dataUrl: '', savedKeys: {} };
+  el('rSaved').textContent = '';
+  el('rText').value = r.line_text || '';
+  el('rCopied').textContent = '';
+  renderThemePicker();
+  el('result').classList.add('open');
+  refreshImage();
+}
+
+/** ปิดหน้าต่างผลลัพธ์เพื่อกลับไปแก้ — ประชุมยังปิดอยู่ กดปิดอีกครั้งจะได้รูปฉบับแก้ไข */
+function closeResult() {
+  if (RESULT && RESULT.dataUrl && !hasSavedImage()) {
+    showConfirm('รูปยังไม่ได้บันทึกลง Drive<br>ถ้าเซฟรูปลงเครื่องแล้วก็ปิดได้เลย · ยืนยันว่าจะปิดหรือไม่',
+      function () { el('result').classList.remove('open'); });
+    return;
+  }
+  el('result').classList.remove('open');
+}
+
+/* ======================================================================
+   รูปสรุป — วาดด้วย canvas ในเบราว์เซอร์ตามเทมเพลต แล้วให้เลือกสีก่อนบันทึกลง Drive
+   ทำไมไม่วาดที่เซิร์ฟเวอร์: Google Slides กำหนดขนาดหน้าไม่ได้ และวาดใหม่ทีละ 10–20 วินาที
+   ทุกตัวเลขข้างล่างเป็นพิกเซลของรูปจริงที่กว้าง 2000px
+   ====================================================================== */
+var IMG_W = 2000, IMG_PAD = 70, IMG_LEFT = 625, IMG_MAX_H = 7000;
+var IMG_FONT = '"IBM Plex Sans Thai", "Sarabun", sans-serif';
+var C_INK = '#1f2937', C_LABEL = '#6b7685', C_MUTE = '#8a94a3', C_LINE = '#dfe5ee';
+var C_SOON = '#c62828', C_MID = '#b45309';
+
+var THEMES = [
+  { key: 'blue',   name: 'น้ำเงิน', main: '#1565c0', dark: '#0d47a1', light: '#1e88e5' },
+  { key: 'teal',   name: 'ฟ้าทะเล', main: '#00838f', dark: '#005662', light: '#00a3b4' },
+  { key: 'green',  name: 'เขียว',   main: '#2e7d32', dark: '#1b5e20', light: '#43a047' },
+  { key: 'purple', name: 'ม่วง',    main: '#6a1b9a', dark: '#4a148c', light: '#8e24aa' },
+  { key: 'orange', name: 'ส้ม',     main: '#d84315', dark: '#b8320b', light: '#f4511e' },
+  { key: 'slate',  name: 'เทาเข้ม', main: '#37474f', dark: '#263238', light: '#546e7a' }
+];
+var THEME = loadTheme();
+var RESULT = null;      // รูปของประชุมที่เพิ่งปิด { meeting_id, model, dataUrl, savedKeys }
+var RENDER_SEQ = 0;     // กันรูปจากการเลือกสีครั้งก่อนมาทับรูปล่าสุด เมื่อกดเปลี่ยนสีรัว ๆ
+
+function hexRgb(h) {
+  h = String(h).replace('#', '');
+  return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); });
+}
+function mixHex(a, b, t) {
+  var x = hexRgb(a), y = hexRgb(b);
+  return '#' + [0, 1, 2].map(function (i) {
+    return ('0' + Math.round(x[i] * (1 - t) + y[i] * t).toString(16)).slice(-2);
+  }).join('');
+}
+function luminance(hex) {
+  var c = hexRgb(hex).map(function (v) {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+/** สีที่ผู้ใช้เลือกเอง — ถ้าอ่อนเกินจนตัวหนังสือขาวบนแถบหัวอ่านไม่ออก จะเข้มให้เองจนอ่านได้ */
+function themeFromColor(hex) {
+  var main = hex;
+  for (var i = 0; i < 8 && luminance(main) > 0.2; i++) main = mixHex(main, '#000000', 0.15);
+  return { key: 'custom:' + hex.toLowerCase(), name: 'สีที่เลือกเอง', main: main,
+           dark: mixHex(main, '#000000', 0.3), light: mixHex(main, '#ffffff', 0.15), picked: hex };
+}
+
+/** จำสีที่เลือกไว้ในเครื่องนี้ ครั้งหน้าจะได้ไม่ต้องเลือกใหม่ */
+function loadTheme() {
+  try {
+    var t = JSON.parse(localStorage.getItem('mom-theme') || 'null');
+    if (t) {
+      var preset = THEMES.filter(function (x) { return x.key === t.key; })[0];
+      if (preset) return preset;
+      if (/^#[0-9a-f]{6}$/i.test(t.picked || '')) return themeFromColor(t.picked);
+    }
+  } catch (e) {}
+  return THEMES[0];
+}
+
+var FONTS_READY = null;
+/** โหลดฟอนต์ทุกน้ำหนักที่ใช้ก่อนวาด ไม่งั้นรูปแรกจะออกมาเป็นฟอนต์สำรอง (canvas ไม่รอฟอนต์ให้เอง) */
+function imageFontsReady() {
+  if (!FONTS_READY) {
+    var sample = 'สรุปการประชุม ABC 0123';
+    var loads = document.fonts ? ['400', '500', '600', '700'].map(function (w) {
+      return document.fonts.load(w + ' 30px "IBM Plex Sans Thai"', sample).catch(function () {});
+    }) : [];
+    FONTS_READY = Promise.race([
+      Promise.all(loads),
+      new Promise(function (ok) { setTimeout(ok, 5000); }) // เน็ตช้าก็ยังวาดได้ด้วยฟอนต์สำรอง
+    ]);
+  }
+  return FONTS_READY;
+}
+
+/* ---- ตัดบรรทัด: ภาษาไทยไม่มีช่องว่างระหว่างคำ จึงใช้ตัวตัดคำของเบราว์เซอร์ ---- */
+var WORDS = (window.Intl && Intl.Segmenter) ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+
+function breakPieces(text) {
+  if (WORDS) return Array.from(WORDS.segment(text), function (s) { return s.segment; });
+  return charPieces(text);
+}
+
+/** แยกทีละตัวอักษร แต่สระบน/ล่าง วรรณยุกต์ และสระหลังติดกับตัวหน้า ส่วนสระหน้าติดกับตัวถัดไป */
+function charPieces(text) {
+  var out = [];
+  Array.from(String(text)).forEach(function (ch) {
+    var last = out[out.length - 1];
+    if (last !== undefined &&
+        (/[ะ-ฺๅ็-๎]/.test(ch) || /[เ-ไ]$/.test(last))) {
+      out[out.length - 1] = last + ch;
+    } else {
+      out.push(ch);
+    }
+  });
+  return out;
+}
+
+/** ตัดข้อความเป็นบรรทัด บรรทัดแรกกว้าง firstW ที่เหลือกว้าง restW (เผื่อมีเลขข้อ/หัวข้อนำหน้า) */
+function wrapText(ctx, text, firstW, restW) {
+  var lines = [], line = '', max = firstW;
+  function push() { lines.push(line.replace(/\s+$/, '')); line = ''; max = restW; }
+  function add(p) {
+    if (!line && /^\s+$/.test(p)) return;
+    if (ctx.measureText(line + p).width <= max) { line += p; return; }
+    if (!line) {
+      var cs = charPieces(p); // คำเดียวยาวกว่าบรรทัด (เช่นลิงก์) ต้องหักกลางคำ
+      if (cs.length > 1) { cs.forEach(add); return; }
+      line = p;
+      return;
+    }
+    push();
+    add(p);
+  }
+  String(text === undefined || text === null ? '' : text).split('\n').forEach(function (para) {
+    breakPieces(para).forEach(add);
+    push();
+  });
+  return lines;
+}
+
+/** ข้อความบรรทัดเดียว ยาวเกินก็ตัดท้ายเป็น … */
+function fitText(ctx, text, maxW) {
+  text = String(text);
+  if (ctx.measureText(text).width <= maxW) return text;
+  var cs = charPieces(text);
+  while (cs.length > 1 && ctx.measureText(cs.join('') + '…').width > maxW) cs.pop();
+  return cs.join('') + '…';
+}
+
+/**
+ * วาดรูปสรุปทั้งหน้าลง ctx แล้วคืนความสูงทั้งหมด
+ * เรียกสองรอบ: paint=false เพื่อวัดความสูงก่อน แล้ว paint=true บนผืนผ้าใบที่สูงพอดีเนื้อหา
+ */
+function drawSummary(ctx, m, th, paint, totalH) {
+  var W = IMG_W, X = IMG_PAD, R = W - IMG_PAD;
+  var tint = mixHex(th.main, '#ffffff', 0.93);
+  var soft = mixHex(th.main, '#ffffff', 0.972);
+  var footBg = mixHex(th.main, '#eef1f5', 0.93);
+
+  function F(w, size) { return w + ' ' + size + 'px ' + IMG_FONT; }
+  function width(t, f) { ctx.font = f; return ctx.measureText(t).width; }
+  function wrap(t, f, w1, w2) { ctx.font = f; return wrapText(ctx, t, w1, w2 === undefined ? w1 : w2); }
+  function fit(t, f, w) { ctx.font = f; return fitText(ctx, t, w); }
+  function text(t, x, yMid, f, color, align) {
+    if (!paint) return;
+    ctx.font = f;
+    ctx.fillStyle = color;
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t, x, yMid);
+  }
+  function box(x, y, w, h, color) {
+    if (!paint) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  function round(x, y, w, h, r, fill, stroke, topOnly) {
+    if (!paint) return;
+    var b = topOnly ? 0 : r;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - b);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - b, y + h);
+    ctx.lineTo(x + b, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - b);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+
+  // ---------- หัวรูป: ชื่อประชุม + วัน เวลา สถานที่ บนแถบสีไล่เฉด
+  var fTitle = F(700, 64), fSub = F(500, 38), fPill = F(500, 28), sub = 'สรุปการประชุม';
+  var titleLines = wrap(m.title, fTitle, R - X);
+  var lastW = width(titleLines[titleLines.length - 1], fTitle);
+  var subInline = lastW + 36 + width(sub, fSub) <= R - X;
+  var titleTop = 40;
+  var y = titleTop + titleLines.length * 84 + (subInline ? 0 : 54);
+  var pills = [m.date ? 'วันที่ ' + m.date : '', m.time ? 'เวลา ' + m.time + ' น.' : '', m.location]
+    .filter(Boolean);
+  var pillPos = [], px = X, py = y + 19;
+  pills.forEach(function (t) {
+    var pw = Math.min(width(t, fPill) + 52, R - X);
+    if (px > X && px + pw > R) { px = X; py += 74; }
+    pillPos.push([t, px, py, pw]);
+    px += pw + 18;
+  });
+  var headH = pills.length ? py + 60 + 42 : y + 36;
+  if (paint) {
+    var g = ctx.createLinearGradient(0, 0, W, headH);
+    g.addColorStop(0, th.dark);
+    g.addColorStop(1, th.light);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, headH);
+  }
+  titleLines.forEach(function (ln, i) { text(ln, X, titleTop + 42 + i * 84, fTitle, '#ffffff'); });
+  if (subInline && paint) {
+    // ฐานตัวอักษรของหัวรองต้องตรงกับชื่อประชุมที่ใหญ่กว่า จึงวาดแบบ alphabetic แยกต่างหาก
+    ctx.font = fSub;
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(sub, X + lastW + 36, titleTop + 42 + (titleLines.length - 1) * 84 + 22);
+  } else if (!subInline) {
+    text(sub, X, titleTop + titleLines.length * 84 + 24, fSub, 'rgba(255,255,255,0.82)');
+  }
+  pillPos.forEach(function (p) {
+    round(p[1], p[2], p[3], 60, 30, 'rgba(255,255,255,0.14)', 'rgba(255,255,255,0.38)');
+    text(fit(p[0], fPill, p[3] - 52), p[1] + 26, p[2] + 30, fPill, '#ffffff');
+  });
+
+  // ---------- แถวบทบาท: ประธาน · ผู้บันทึก · จำนวนผู้เข้าร่วม
+  var rt = headH, rh = 145, colW = W / 3;
+  [['ประธาน', m.chair], ['ผู้บันทึกการประชุม', m.note_taker], ['ผู้เข้าร่วมประชุม', m.attendees.length + ' คน']]
+    .forEach(function (r, i) {
+      var x0 = colW * i;
+      if (i) box(x0 - 1, rt, 2, rh, C_LINE);
+      text(r[0], x0 + X, rt + 42, F(400, 24), C_LABEL);
+      text(fit(r[1], F(700, 36), colW - X - 30), x0 + X, rt + 88, F(700, 36), C_INK);
+    });
+  box(0, rt + rh, W, 2, C_LINE);
+
+  // ---------- เนื้อหา: ซ้าย = บริบทการประชุม (พื้นอ่อน), ขวา = ตารางงาน
+  var bt = rt + rh + 2;
+  box(0, bt, IMG_LEFT, totalH - bt, soft);
+  box(IMG_LEFT - 2, bt, 2, totalH - bt, '#e3e8f0');
+
+  function heading(x, w, top, label, badge) {
+    var f = F(700, 34), c = top + 23;
+    text(label, x, c, f, th.main);
+    if (badge) {
+      var bf = F(700, 22), bw = width(badge, bf) + 30, bx = x + width(label, f) + 14;
+      round(bx, c - 18, bw, 36, 18, th.main);
+      text(badge, bx + bw / 2, c + 1, bf, '#ffffff', 'center');
+    }
+    box(x, top + 58, w, 4, th.main);
+    return top + 82;
+  }
+
+  var LX = X, LW = IMG_LEFT - 50 - X, fBody = F(400, 28), LH = 43;
+  function list(top, rows, numbered) {
+    if (!rows.length) {
+      text('• ไม่มี', LX, top + LH / 2, fBody, C_MUTE);
+      return top + LH;
+    }
+    var yy = top;
+    rows.forEach(function (t, i) {
+      var pre = numbered ? (i + 1) + '. ' : '• ';
+      var pf = numbered ? F(700, 28) : fBody;
+      var pw = width(pre, pf);
+      var lines = wrap(t, fBody, LW - pw, LW);
+      text(pre, LX, yy + LH / 2, pf, C_INK);
+      lines.forEach(function (ln, j) { text(ln, j ? LX : LX + pw, yy + LH / 2 + j * LH, fBody, C_INK); });
+      yy += lines.length * LH + 8;
+    });
+    return yy - 8;
+  }
+
+  var ly = heading(LX, LW, bt + 43, 'ผู้เข้าร่วมประชุม', String(m.attendees.length));
+  var fChip = F(400, 26), cx = LX, cy = ly;
+  m.attendees.forEach(function (n) {
+    var cw = Math.min(width(n, fChip) + 36, LW);
+    if (cx > LX && cx + cw > LX + LW) { cx = LX; cy += 63; }
+    var isChair = n === m.chair;
+    round(cx, cy, cw, 52, 8, isChair ? tint : '#ffffff', isChair ? th.main : '#d9e0ea');
+    text(fit(n, fChip, cw - 36), cx + 18, cy + 26, fChip, isChair ? th.main : C_INK);
+    cx += cw + 10;
+  });
+  if (m.attendees.length) ly = cy + 52;
+  if (m.absentees.length) {
+    var abs = wrap('ไม่เข้าร่วม: ' + m.absentees.join(', '), F(400, 24), LW);
+    abs.forEach(function (ln, j) { text(ln, LX, ly + 34 + j * 36, F(400, 24), C_LABEL); });
+    ly += 16 + abs.length * 36;
+  }
+  ly = list(heading(LX, LW, ly + 42, 'วาระการประชุม'), m.agenda, true);
+  ly = list(heading(LX, LW, ly + 42, 'มติที่ประชุม'), m.decisions, false);
+  ly = list(heading(LX, LW, ly + 42, 'ประเด็นค้าง / ความเสี่ยง'), m.issues, false);
+
+  var RX = IMG_LEFT + 50, RW = R - RX;
+  var xNum = RX + 30, xTask = RX + 95, xOwner = R - 430, xDue = R - 192;
+  var taskW = xOwner - xTask - 50, ownW = xDue - xOwner - 20;
+  var ry = heading(RX, RW, bt + 43, 'สิ่งที่ต้องดำเนินการ', m.items.length + ' รายการ');
+  round(RX, ry, RW, 68, 10, th.main, null, true);
+  [['#', xNum], ['รายละเอียดงาน', xTask], ['ผู้รับผิดชอบ', xOwner], ['กำหนดเสร็จ', xDue]].forEach(function (h) {
+    text(h[0], h[1], ry + 34, F(700, 24), '#ffffff');
+  });
+  ry += 68;
+
+  var fTask = F(400, 28), fNo = F(700, 30), fOwn = F(600, 27), fDue = F(700, 27);
+  var fNoteL = F(600, 22), fNote = F(400, 22), noteLabel = 'หมายเหตุ: ';
+  if (!m.items.length) {
+    text('ไม่มีงานที่ต้องติดตามจากการประชุมนี้', xTask, ry + 43, fTask, C_MUTE);
+    box(RX, ry + 85, RW, 1, '#e6ebf2');
+    ry += 86;
+  }
+  m.items.forEach(function (it, i) {
+    var lines = wrap(it.task, fTask, taskW);
+    var nlw = width(noteLabel, fNoteL);
+    var notes = it.need ? wrap(it.need, fNote, taskW - nlw, taskW) : [];
+    var owners = wrap(it.owner, fOwn, ownW).slice(0, 2);
+    var h = Math.max(18 + lines.length * 42 + (notes.length ? 8 + notes.length * 34 : 0),
+                     18 + owners.length * 40) + 26;
+    if (i % 2) box(RX, ry, RW, h, tint);
+    box(RX, ry + h - 1, RW, 1, '#e6ebf2');
+    var c1 = ry + 39;
+    text(String(i + 1), xNum, c1, fNo, th.main);
+    lines.forEach(function (ln, j) { text(ln, xTask, c1 + j * 42, fTask, C_INK); });
+    if (notes.length) {
+      var ny = ry + 18 + lines.length * 42 + 8 + 17;
+      text(noteLabel, xTask, ny, fNoteL, '#374151');
+      notes.forEach(function (ln, j) { text(ln, j ? xTask : xTask + nlw, ny + j * 34, fNote, '#6b7280'); });
+    }
+    owners.forEach(function (ln, j) { text(ln, xOwner, c1 + j * 40, fOwn, C_INK); });
+    var dueColor = it.urgency === 'soon' ? C_SOON : it.urgency === 'mid' ? C_MID : th.main;
+    text(it.due || '-', xDue, c1, fDue, dueColor);
+    ry += h;
+  });
+
+  // ---------- ท้ายรูป: นัดครั้งถัดไป · เลขที่ประชุม
+  var ft = Math.max(ly, ry) + 52, fh = 105;
+  box(0, ft, W, fh, footBg);
+  box(0, ft, W, 2, C_LINE);
+  var fl = F(700, 32), label = 'ประชุมครั้งถัดไป';
+  text(label, X, ft + 52, fl, th.main);
+  var next = m.next_date ? m.next_date + (m.next_time ? ' เวลา ' + m.next_time + ' น.' : '') : 'ยังไม่กำหนด';
+  text(next, X + width(label, fl) + 16, ft + 52, F(500, 32), m.next_date ? C_INK : C_MUTE);
+  var stamp = (m.revised_at ? 'ฉบับแก้ไข ' + m.revised_at + '  ·  ' : '') + 'เลขที่ ' + m.meeting_id;
+  text(stamp, R, ft + 52, F(400, 26), C_LABEL, 'right');
+  return ft + fh;
+}
+
+/** วาดรูปแล้วคืนเป็น data URL ของ PNG */
+function renderSummary(m, th) {
+  return imageFontsReady().then(function () {
+    var c = document.createElement('canvas');
+    var ctx = c.getContext('2d');
+    var h = Math.ceil(drawSummary(ctx, m, th, false, 0));
+    // ประชุมยาวผิดปกติ: ย่อทั้งรูปแทนการตัดเนื้อหา เพราะ iPad วาด canvas ใหญ่เกินไม่ได้
+    var s = h > IMG_MAX_H ? IMG_MAX_H / h : 1;
+    c.width = Math.round(IMG_W * s);
+    c.height = Math.round(h * s);
+    ctx = c.getContext('2d');
+    ctx.scale(s, s);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, IMG_W, h);
+    drawSummary(ctx, m, th, true, h);
+    return c.toDataURL('image/png');
+  });
+}
+
+/* ---- เลือกสีและบันทึก ---- */
+
+function renderThemePicker() {
+  var box = el('themes');
+  box.innerHTML = '';
+  THEMES.forEach(function (t) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sw' + (THEME.key === t.key ? ' on' : '');
+    b.title = t.name;
+    b.setAttribute('aria-label', 'สี' + t.name);
+    b.style.background = 'linear-gradient(135deg,' + t.dark + ',' + t.light + ')';
+    b.addEventListener('click', function () { pickTheme(t); });
+    box.appendChild(b);
+  });
+  el('customColor').value = THEME.picked || THEME.main;
+  el('customWrap').classList.toggle('on', THEME.key.indexOf('custom:') === 0);
+  el('themeName').textContent = THEME.name;
+}
+
+function pickTheme(t) {
+  THEME = t;
+  try { localStorage.setItem('mom-theme', JSON.stringify({ key: t.key, picked: t.picked || '' })); } catch (e) {}
+  renderThemePicker();
+  refreshImage();
+}
+
+var CUSTOM_TIMER = null;
+function onCustomColor() {
+  // ตัวเลือกสีส่ง input รัว ๆ ระหว่างลาก รอให้นิ่งก่อนค่อยวาดใหม่
+  var v = el('customColor').value;
+  clearTimeout(CUSTOM_TIMER);
+  CUSTOM_TIMER = setTimeout(function () { pickTheme(themeFromColor(v)); }, 150);
+}
+
+function refreshImage() {
+  if (!RESULT) return;
+  var seq = ++RENDER_SEQ;
+  var holder = el('rImage');
+  if (!RESULT.model) {
+    holder.textContent = '⚠ ไม่ได้รับข้อมูลสำหรับวาดรูป — ใช้ข้อความ LINE ด้านล่างแทนได้';
+    return;
+  }
+  RESULT.dataUrl = '';
+  holder.classList.add('busy');
+  if (!holder.querySelector('img')) holder.innerHTML = '<div class="hint">กำลังวาดรูป…</div>';
+  updateSaveState();
+  renderSummary(RESULT.model, THEME).then(function (url) {
+    if (seq !== RENDER_SEQ) return;
+    RESULT.dataUrl = url;
+    holder.classList.remove('busy');
+    holder.innerHTML = '<img class="shot" alt="สรุปการประชุม" src="' + escAttr(url) + '">';
+    updateSaveState();
+  }).catch(function (e) {
+    if (seq !== RENDER_SEQ) return;
+    holder.classList.remove('busy');
+    holder.textContent = '⚠ วาดรูปไม่สำเร็จ: ' + (e && e.message || e) + ' — ใช้ข้อความ LINE ด้านล่างแทนได้';
+  });
+}
+
+function hasSavedImage() {
+  return !!RESULT && Object.keys(RESULT.savedKeys).length > 0;
+}
+
+function updateSaveState() {
+  var btn = el('bSaveImg');
+  var savedThis = !!RESULT && !!RESULT.savedKeys[THEME.key];
+  btn.disabled = !RESULT || !RESULT.dataUrl || savedThis || !!RESULT.saving;
+  btn.textContent = RESULT && RESULT.saving ? 'กำลังบันทึก…'
+    : savedThis ? '✓ บันทึกสีนี้แล้ว'
+    : hasSavedImage() ? 'บันทึกสีนี้ด้วย (เพิ่มอีกไฟล์)'
+    : 'บันทึกรูปลง Drive';
+}
+
+function saveImage() {
+  if (!RESULT || !RESULT.dataUrl) return;
+  var key = THEME.key;
+  RESULT.saving = true;
+  updateSaveState();
+  google.script.run
+    .withSuccessHandler(function (res) {
+      RESULT.saving = false;
+      RESULT.savedKeys[key] = true;
+      el('rSaved').innerHTML = '✓ บันทึกลง Drive แล้ว · <a href="' + escAttr(res.url) +
+        '" target="_blank" rel="noopener">เปิดใน Drive</a><br>' + escAttr(res.name);
+      updateSaveState();
+    })
+    .withFailureHandler(function (e) {
+      RESULT.saving = false;
+      el('rSaved').textContent = '⚠ บันทึกไม่สำเร็จ: ' + cleanMessage((e && e.message) || e);
+      updateSaveState();
+    })
+    .webSaveImage({ meeting_id: RESULT.meeting_id, data: RESULT.dataUrl });
+}
+
+function copyLine() {
+  var t = el('rText');
+  t.select();
+  document.execCommand('copy');
+  el('rCopied').textContent = ' คัดลอกแล้ว';
+}
+
+/* ---- เริ่มประชุมใหม่ ----
+   จำเป็นเพราะในโหมดทดสอบสถานะยังเป็น draft พอเปิดฟอร์มใหม่ระบบจะดึงร่างเดิมกลับมาเสมอ
+   ถ้าไม่มีปุ่มนี้ก็จะติดอยู่กับประชุมเดิมตลอด */
+
+function askNewMeeting() {
+  var h = ['เริ่มประชุมใหม่และล้างฟอร์ม'];
+  if (MEETING_ID) {
+    h.push('ประชุม <b>' + MEETING_ID + '</b> ที่ทำอยู่ถูกบันทึกไว้ในชีตแล้ว จะไม่ถูกลบ');
+  }
+  if (RESULT && RESULT.dataUrl && !hasSavedImage()) {
+    h.push('⚠ <b>รูปของประชุมที่เพิ่งปิดยังไม่ได้บันทึกลง Drive</b> — ถ้าเซฟลงเครื่องแล้วก็ไม่เป็นไร');
+  }
+  h.push('ยืนยันหรือไม่');
+  showConfirm(h.join('<br>'), doNewMeeting);
+}
+
+function doNewMeeting() {
+  busy(true);
+  setStatus('กำลังเปิดประชุมใหม่…');
+  google.script.run
+    .withSuccessHandler(function (data) {
+      busy(false);
+      clearBackup();  // ผู้ใช้ยืนยันแล้วว่าเริ่มใหม่ สำรองของประชุมเก่าไม่ควรเด้งถามอีก
+      init(data);
+      show('', '');
+      window.scrollTo(0, 0);
+    })
+    .withFailureHandler(function (e) {
+      busy(false);
+      setStatus('เปิดประชุมใหม่ไม่สำเร็จ');
+      show('err', 'เกิดข้อผิดพลาด: ' + e.message);
+    })
+    .webStartNew();
+}
+
+/* ---- เพิ่มคนใหม่ระหว่างประชุม ----
+   มีคนมาร่วมประชุมที่ยังไม่อยู่ในทะเบียน ต้องเพิ่มได้จากหน้านี้เลย
+   ไม่ต้องออกไปเปิดชีต เพราะระหว่างประชุมไม่มีใครอยากสลับหน้าจอ */
+
+function toggleAddPerson(show) {
+  el('addPerson').hidden = !show;
+  el('addPersonToggle').hidden = show;
+  if (show) {
+    fillDeptSuggestions();
+    el('newName').focus();
+  }
+}
+
+/** เติมรายชื่อแผนกที่มีอยู่แล้วเป็นตัวเลือก จะได้ไม่พิมพ์แผนกเพี้ยนกันคนละแบบ */
+function fillDeptSuggestions() {
+  el('deptList').innerHTML = deptNames()
+    .filter(function (d) { return d !== NO_DEPT; })
+    .map(function (d) { return '<option value="' + escAttr(d) + '">'; })
+    .join('');
+}
+
+function submitNewPerson() {
+  var name = el('newName').value.trim();
+  if (!name) {
+    el('addPersonMsg').textContent = 'ยังไม่ได้พิมพ์ชื่อ';
+    el('newName').focus();
+    return;
+  }
+  var payload = {
+    name: name,
+    department: el('newDept').value.trim()
+  };
+  el('addPersonMsg').textContent = 'กำลังเพิ่ม…';
+  el('btnAddPerson').disabled = true;
+
+  google.script.run
+    .withSuccessHandler(function (res) {
+      el('btnAddPerson').disabled = false;
+      PEOPLE = res.people;
+
+      // เก็บคนที่เลือกไว้เดิม แล้วเพิ่มคนใหม่เข้าไปด้วย
+      var selected = collect().attendees;
+      if (selected.indexOf(res.name) === -1) selected.push(res.name);
+      renderPeople(selected);
+      refreshPersonSelects();
+
+      el('newName').value = '';
+      el('addPersonMsg').textContent =
+        (res.status === 'added' ? 'เพิ่ม ' : 'มีอยู่แล้ว เลือกให้ ') + res.name;
+      markDirty();
+      el('newName').focus();
+    })
+    .withFailureHandler(function (e) {
+      el('btnAddPerson').disabled = false;
+      el('addPersonMsg').textContent = e.message;
+    })
+    .webAddPerson(payload);
+}
+
+/**
+ * สร้าง dropdown เลือกคนใหม่ทุกช่อง หลังทะเบียนรายชื่อเปลี่ยน
+ * ต้องเก็บค่าที่เลือกไว้ก่อนแล้วใส่กลับ ไม่งั้นงานที่ระบุผู้รับผิดชอบไว้แล้วจะโดนล้าง
+ */
+function refreshPersonSelects() {
+  ['chair', 'note_taker'].forEach(function (id) {
+    var cur = el(id).value;
+    el(id).innerHTML = personOptions(cur);
+    el(id).value = cur;
+  });
+  [].slice.call(el('rows').querySelectorAll('.owner')).forEach(function (sel) {
+    var cur = sel.value;
+    sel.innerHTML = personOptions(cur);
+    sel.value = cur;
+  });
+}
+
+/* ---- ข้อมูลระบบที่แสดงบนหน้าเว็บ ---- */
+
+
+function renderContext(ctx) {
+
+  // แสดงเวอร์ชันที่กำลังรันอยู่ เพื่อตอบคำถาม "refresh แล้วหรือยัง" ได้ทันทีเวลาดีบัก
+  el('build').textContent = ctx.build ? 'เวอร์ชัน ' + ctx.build : '';
+
+  // ระบบใช้ "ชื่อ" เป็นตัวระบุตัวตน ถ้ามีชื่อซ้ำกันสองคน งานอาจถูกส่งไปหาผิดคน
+  var dups = ctx.duplicate_names || [];
+  el('dupWarn').textContent = dups.length
+    ? '⚠ ชีต people มีชื่อซ้ำกัน: ' + dups.join(', ') +
+      ' — ระบบแยกไม่ออกว่าเป็นใคร ควรแก้ให้ต่างกัน เช่นเติมแผนกต่อท้ายชื่อ'
+    : '';
+}
+
+function init(data) {
+  // เรียกซ้ำได้ (ปุ่มเริ่มประชุมใหม่ใช้ฟังก์ชันนี้) จึงต้องล้างของเดิมก่อนเสมอ
+  el('rows').innerHTML = '';
+  el('result').classList.remove('open');
+  RESULT = null;
+  hideConfirm();
+  toggleAddPerson(false);
+  el('addPersonMsg').textContent = '';
+  ['title', 'start_time', 'end_time', 'location', 'agenda', 'decisions', 'open_issues', 'next_meeting_at']
+    .forEach(function (k) { el(k).value = ''; });
+
+  PEOPLE = data.people;
+  MEETING_ID = data.meeting.meeting_id || '';
+  MEETING_UPDATED_AT = data.meeting.updated_at || '';
+  FORCE_SAVE = false;
+  el('mid').textContent = MEETING_ID;
+
+  el('chair').innerHTML = personOptions(data.meeting.chair);
+  el('note_taker').innerHTML = personOptions(data.meeting.note_taker);
+
+  ['title', 'date', 'start_time', 'end_time', 'location', 'agenda', 'decisions', 'open_issues', 'next_meeting_at']
+    .forEach(function (k) { if (data.meeting[k]) el(k).value = data.meeting[k]; });
+
+  renderPeople(data.meeting.attendees || []);
+
+  if (data.items.length) data.items.forEach(addRow);
+  else addRow();
+
+  setStatus(data.meeting.sent ? 'ประชุมนี้ปิดไปแล้ว แก้ไขแล้วกดปิดอีกครั้งจะได้รูปฉบับแก้ไข' : 'พร้อมจด');
+  if (!PEOPLE.length) show('err', 'ยังไม่มีรายชื่อในชีต people — ไปกรอกชื่อทีมก่อน แล้วเปิดฟอร์มนี้ใหม่');
+}
+
+google.script.run
+  .withSuccessHandler(function (data) { renderContext(data); init(data); offerRestore(); })
+  .withFailureHandler(function (e) {
+    show('err', 'โหลดข้อมูลไม่สำเร็จ: ' + e.message +
+         (readBackup() ? '\n\nข้อมูลที่พิมพ์ค้างไว้ยังสำรองอยู่ในเครื่องนี้ ลองรีเฟรชอีกครั้ง' : ''));
+  })
+  .webInit();
+
+// เลือกประธานหรือผู้จดแล้ว ติ๊กเป็นผู้เข้าร่วมให้เลย คนเหล่านี้อยู่ในห้องประชุมแน่นอน
+['chair', 'note_taker'].forEach(function (id) {
+  el(id).addEventListener('change', function () {
+    var name = el(id).value;
+    [].slice.call(document.querySelectorAll('#people .chip')).forEach(function (c) {
+      if (c.dataset.name !== name || c.classList.contains('on')) return;
+      c.classList.add('on');
+      c.closest('details').open = true;
+    });
+    updatePickCounts();
+  });
+});
+
+// พิมพ์ / เลือกวันที่ / เปลี่ยน dropdown ช่องไหนก็ตาม ถือว่าแก้ข้อมูลและต้องสำรอง
+// (ยกเว้นช่องเพิ่มคนใหม่และข้อความ LINE ซึ่งไม่ได้เป็นข้อมูลประชุม)
+['input', 'change'].forEach(function (type) {
+  document.addEventListener(type, function (e) {
+    if (e.target.closest('#addPerson, #result')) return;
+    markDirty();
+  });
+});
+
+window.addEventListener('beforeunload', function (e) {
+  if (DIRTY) { e.preventDefault(); e.returnValue = ''; }
+});
+</script>
+</body>
+</html>
