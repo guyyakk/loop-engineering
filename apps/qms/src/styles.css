@@ -1,0 +1,1489 @@
+/* QMS — ใช้ชุดสีและตัวอักษรเดียวกับ OpenLoops แต่สีหลักเป็นเขียวน้ำทะเลให้แยกแอปออก
+   ช่องกรอกและปุ่มสูงอย่างน้อย 44px ตัวอักษรในช่อง 16px (iPad ไม่ซูมเอง และกดด้วยนิ้ว/Apple Pencil ได้) */
+
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efede7;
+  --text: #1e1d1a;
+  --text-2: #5d5b55;
+  --text-3: #7b7973;
+  --border: rgba(30, 29, 26, 0.1);
+  --border-strong: rgba(30, 29, 26, 0.22);
+  --accent: #0f766e;
+  --accent-hover: #0c5f58;
+  --accent-soft: #e0f2ef;
+  --on-accent: #ffffff;
+  --danger: #b8322b;
+  --danger-soft: #fbeae8;
+  --warn: #8f5a00;
+  --warn-soft: #fbf0d9;
+  --ok: #2d7a31;
+  --ok-soft: #e7f2e5;
+  --info: #1b65a6;
+  --info-soft: #e5f0fa;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --control: 44px;
+  --font: 'IBM Plex Sans Thai', 'Leelawadee UI', 'Noto Sans Thai', system-ui, sans-serif;
+  /* สีกราฟ: ช่วงที่เลือกหรือกลุ่มที่ควรแก้ก่อน = series ที่เหลือ = muted
+     ตรวจด้วย validate_palette.js ของ skill dataviz: แยกกันได้ทั้งตาปกติ (ΔE 18.7) และตาบอดสี (ΔE 12.0)
+     muted ตัดกับพื้นแค่ 2.46:1 จึงต้องมีตัวเลขกำกับทุกแท่งเสมอ */
+  --viz-series: #00897b;
+  --viz-muted: #a8a59d;
+  --viz-axis: #c9c6bf;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131312;
+    --surface: #1c1c1a;
+    --surface-2: #262624;
+    --text: #edebe5;
+    --text-2: #b3b1aa;
+    --text-3: #918f88;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.2);
+    --accent: #5cc8bb;
+    --accent-hover: #7bd6cb;
+    --accent-soft: rgba(92, 200, 187, 0.15);
+    --on-accent: #062a26;
+    --danger: #ff9086;
+    --danger-soft: rgba(255, 144, 134, 0.14);
+    --warn: #f0c060;
+    --warn-soft: rgba(240, 192, 96, 0.13);
+    --ok: #8fd392;
+    --ok-soft: rgba(143, 211, 146, 0.13);
+    --info: #82bdf2;
+    --info-soft: rgba(130, 189, 242, 0.14);
+    /* เขียวของปุ่ม (#5cc8bb) สว่างเกินช่วงที่ใช้กับแท่งกราฟบนพื้นมืด จึงใช้เขียวเดียวกันที่เข้มลงหนึ่งขั้น (ΔE 19.9 / ตาบอดสี 16.3) */
+    --viz-series: #30b0a2;
+    --viz-muted: #6b6963;
+    --viz-axis: #4a4945;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+h2 {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+strong {
+  font-weight: 500;
+}
+
+a {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.danger-text {
+  color: var(--danger);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- ปุ่มและช่องกรอก ---------- */
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+a.button,
+label.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control);
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.06s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:hover,
+a.button:hover,
+label.button:hover {
+  background: var(--surface-2);
+}
+
+button:active,
+a.button:active {
+  transform: scale(0.98);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
+
+button.primary,
+a.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+button.primary:hover,
+a.button.primary:hover {
+  background: var(--accent-hover);
+}
+
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--surface);
+  font-weight: 500;
+}
+
+button.ghost,
+a.button.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+button.ghost.danger-text {
+  color: var(--danger);
+}
+
+button.big {
+  min-height: 52px;
+  padding: 0 24px;
+  font-size: 17px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:not([type='checkbox']):not([type='file']),
+textarea {
+  width: 100%;
+  min-height: var(--control);
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 16px;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+input[type='date'] {
+  min-width: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* selector ต้องเจาะจงกว่ากฎช่องกรอกด้านบน ไม่อย่างนั้นขอบแดงไม่ขึ้น */
+input:not([type='checkbox']):not([type='file'])[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips[aria-invalid='true'] .chip {
+  border-color: var(--danger);
+}
+
+.chip {
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 15px;
+  text-align: left;
+  line-height: 1.3;
+}
+
+.chip[aria-checked='true'],
+.chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.chip-add {
+  border-style: dashed;
+}
+
+.chips.suggest .chip {
+  min-height: var(--control);
+  font-size: 14px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.field-hint {
+  font-size: 14px;
+  color: var(--warn);
+}
+
+.field-error,
+.form-error {
+  font-size: 14px;
+  color: var(--danger);
+}
+
+/* ---------- โครงหน้า ---------- */
+
+.app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 16px 96px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 0 12px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.app-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.app-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 12px;
+  border-radius: var(--radius);
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.app-nav a[aria-current='page'] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.new-ncr {
+  margin-left: auto;
+}
+
+.demo-bar {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 14px;
+}
+
+.page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+/* ซ้าย = บริบท, กลาง = งานหลัก; คงสองคอลัมน์ตั้งแต่ iPad แนวตั้ง (820px) */
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.col {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.col-context {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+.qty-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  /* ไม่ยืดช่องจำนวนให้สูงเท่าช่องหน่วย (ที่มีปุ่มด้านล่าง) ช่องกรอกทั้งสองจะได้อยู่บรรทัดเดียวกัน */
+  align-items: start;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.form-actions .form-error {
+  margin-right: auto;
+}
+
+@media (max-width: 699px) {
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .col {
+    padding: 14px;
+  }
+
+  .new-ncr {
+    order: 3;
+    width: 100%;
+  }
+
+  .form-actions button.big {
+    flex: 1;
+  }
+}
+
+/* ---------- รายการ ---------- */
+
+.notice {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 15px;
+}
+
+.notice[data-tone='ok'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.notice[data-tone='error'] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.list-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.list-tools input {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-label {
+  flex: none;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.tab[aria-current='page'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.count {
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+.tab[aria-current='page'] .count {
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+}
+
+.list-heading {
+  font-size: 17px;
+}
+
+.overdue-line {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ncr-card {
+  display: grid;
+  gap: 4px;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.ncr-card:hover {
+  border-color: var(--border-strong);
+}
+
+.ncr-card[data-overdue='true'] {
+  border-left-color: var(--danger);
+}
+
+.ncr-card[data-status='closed'],
+.ncr-card[data-status='cancelled'] {
+  opacity: 0.75;
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.card-line {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.ncr-no {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+h1.ncr-no {
+  font-size: 24px;
+}
+
+.status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.status[data-status='open'] {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.status[data-status='dispositioned'] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.status[data-status='closed'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.age {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.age[data-overdue='true'] {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.empty {
+  padding: 32px 0;
+  color: var(--text-3);
+  text-align: center;
+}
+
+/* ---------- รายละเอียด ---------- */
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--text-3);
+  font-size: 15px;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.problem {
+  display: grid;
+  gap: 6px;
+}
+
+.problem-type {
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.problem-qty {
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.problem-qty span {
+  font-size: 18px;
+  color: var(--text-2);
+}
+
+.summary {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+}
+
+.summary[data-tone='ok'] {
+  background: var(--ok-soft);
+}
+
+.summary[data-tone='muted'] {
+  background: var(--surface-2);
+}
+
+.summary-lines {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.panel[data-tone='danger'] {
+  border-color: var(--danger);
+}
+
+.lines {
+  display: grid;
+  gap: 8px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 120px) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.sum {
+  font-size: 15px;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
+
+.sum[data-ok='true'] {
+  color: var(--ok);
+}
+
+.more-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.history ol {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  padding-left: 12px;
+  border-left: 2px solid var(--border-strong);
+  font-size: 15px;
+}
+
+.history li .muted {
+  font-size: 13px;
+}
+
+/* ---------- รูป ---------- */
+
+.photos {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.photo {
+  position: relative;
+  margin: 0;
+}
+
+.photo-open {
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.photo-open img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-remove {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: var(--control);
+  min-height: var(--control);
+  padding: 0;
+  border-radius: 999px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.photo-add {
+  min-height: 96px;
+  border-style: dashed;
+}
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.85);
+}
+
+.viewer img {
+  max-width: 100%;
+  max-height: calc(100vh - 120px);
+  object-fit: contain;
+  border-radius: var(--radius);
+}
+
+.viewer-close {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+}
+
+/* ---------- ข้อมูล ---------- */
+
+.data-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.data-grid .panel {
+  border-color: var(--border);
+}
+
+.data-grid .panel > button,
+.data-grid .panel > a.button,
+.data-grid .panel > label.button {
+  justify-self: start;
+}
+
+.confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+/* ---------- ภาพรวม ---------- */
+
+.overview-head {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.month-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* กว้างพอสำหรับเดือนที่ชื่อยาวที่สุด ปุ่ม ‹ › จะได้ไม่ขยับตอนเปลี่ยนเดือน */
+.month-label {
+  min-width: 8.6em;
+  font-size: 17px;
+  text-align: center;
+}
+
+a.button.icon,
+span.button.icon {
+  min-width: var(--control);
+  padding: 0 6px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+span.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-3);
+}
+
+.print-button {
+  margin-left: auto;
+}
+
+.print-head {
+  display: none;
+}
+
+.basis {
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.kpi {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.kpi dt {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.kpi dd {
+  margin: 0;
+}
+
+.kpi-value {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.kpi-unit {
+  color: var(--text-2);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.kpi-note {
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.kpi-note[data-tone='danger'] {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.overview-grid .panel {
+  gap: 10px;
+  border-color: var(--border);
+}
+
+.overview-grid .wide {
+  grid-column: 1 / -1;
+}
+
+.chart-note {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--viz-series);
+}
+
+/* แนวโน้ม: แท่งแนวตั้งบนเส้นฐานเดียว ตัวเลขทุกช่วงอยู่ใต้เส้นฐาน */
+.trends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.trend {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.trend-title {
+  color: var(--text-2);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.trend-chart {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+
+.trend-col {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+
+.trend-plot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 120px;
+  border-bottom: 1px solid var(--viz-axis);
+}
+
+.trend-bar {
+  width: min(24px, calc(100% - 4px));
+  border-radius: 4px 4px 0 0;
+  background: var(--viz-muted);
+}
+
+.trend-col[data-selected] .trend-bar {
+  background: var(--viz-series);
+}
+
+/* แถวจำนวน: คั่นจากชื่อช่วงด้วยเส้นบาง ๆ ให้อ่านเป็นแถวของตาราง ไม่ปนกับวันที่ */
+.trend-count {
+  width: 100%;
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.trend-col[data-selected] .trend-count {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.trend-label,
+.trend-sub {
+  min-height: 1.3em;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.trend-sub {
+  margin-top: 0;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.trend-col:hover .trend-bar {
+  filter: brightness(1.12);
+}
+
+/* tooltip: ตัวเลขนำหน้า ชื่อช่วงตามหลัง; แท่งริมซ้ายขวาชิดขอบเพื่อไม่ให้ล้นหน้าจอ */
+.trend-col:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.trend-col:nth-child(-n + 4):hover::after {
+  left: 0;
+  transform: none;
+}
+
+.trend-col:nth-last-child(-n + 4):hover::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* ตารางแท่งแนวนอน (Pareto, พบที่ไหน) และตารางตัวเลข */
+.bar-table,
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.bar-table th,
+.bar-table td,
+.data-table th,
+.data-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.bar-table thead th,
+.data-table thead th {
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  vertical-align: bottom;
+}
+
+.bar-table tbody th,
+.data-table tbody th,
+.data-table tfoot th {
+  font-weight: 400;
+}
+
+.data-table tfoot th,
+.data-table tfoot td {
+  border-bottom: none;
+  font-weight: 500;
+}
+
+.bar-table th[scope='row'] {
+  width: 100%;
+}
+
+.bar-table .num,
+.data-table .num {
+  padding-left: 10px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bar-label {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.bar-note {
+  display: block;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.bar {
+  display: block;
+  height: 10px;
+  margin-top: 4px;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--viz-series);
+}
+
+tr[data-tone='muted'] .bar > span {
+  background: var(--viz-muted);
+}
+
+.bar-cut td {
+  padding: 4px 4px 8px;
+  border-top: 2px solid var(--text-2);
+  border-bottom: none;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+/* เกินกำหนด: สีแดงตัวหนาและมีจุดนำหน้า (ไม่พึ่งสีอย่างเดียว) */
+td[data-overdue] {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+td[data-overdue]::before {
+  content: '';
+}
+
+td[data-overdue]::before,
+.overdue-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: 0.15em;
+}
+
+.overdue-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overdue-list a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: var(--control);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* ข้อความต้องกว้างอย่างน้อย 12em ถ้าไม่พอ ป้ายเกินกำหนดขึ้นบรรทัดใหม่แทนการบีบข้อความ */
+.overdue-what {
+  flex: 1 1 12em;
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 899px) {
+  .trends {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 699px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kpi-value {
+    font-size: 26px;
+  }
+
+  .print-button {
+    margin-left: 0;
+  }
+}
+
+/* ---------- แจ้งผล ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 30;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- พิมพ์ (รายงานประจำเดือน A4) ----------
+   ใช้สีโหมดสว่างเสมอแม้เครื่องตั้งโหมดมืด และพิมพ์สีแท่งกราฟโดยไม่ต้องเปิด "กราฟิกพื้นหลัง" */
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f2f1ed;
+    --text: #1e1d1a;
+    --text-2: #4a4843;
+    --text-3: #66645e;
+    --border: rgba(30, 29, 26, 0.16);
+    --border-strong: rgba(30, 29, 26, 0.3);
+    --accent: #0f766e;
+    --danger: #b8322b;
+    --warn: #8f5a00;
+    --ok: #2d7a31;
+    --info: #1b65a6;
+    --viz-series: #00897b;
+    --viz-muted: #a8a59d;
+    --viz-axis: #8f8c84;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+    font-size: 12px;
+  }
+
+  .app {
+    max-width: none;
+    padding: 0;
+  }
+
+  .app-header,
+  .demo-bar,
+  .toast,
+  .overview-head {
+    display: none !important;
+  }
+
+  .overview {
+    gap: 8px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-head {
+    display: grid;
+    gap: 2px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--text);
+  }
+
+  .print-head h1 {
+    font-size: 18px;
+  }
+
+  .print-head p,
+  .basis,
+  .chart-note,
+  .bar-note {
+    font-size: 10px;
+  }
+
+  .print-demo {
+    color: var(--danger);
+  }
+
+  h2 {
+    font-size: 13px;
+  }
+
+  h3 {
+    font-size: 12px;
+  }
+
+  .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kpi {
+    padding: 6px 10px;
+    border-radius: 6px;
+  }
+
+  .kpi dt,
+  .kpi-note,
+  .kpi-unit {
+    font-size: 11px;
+  }
+
+  .kpi-value {
+    font-size: 22px;
+  }
+
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .overview-grid .panel {
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    break-inside: avoid;
+  }
+
+  .trends {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .trend-title {
+    font-size: 11px;
+  }
+
+  .trend-plot {
+    height: 64px;
+  }
+
+  .trend-count {
+    font-size: 11px;
+  }
+
+  .trend-label,
+  .trend-sub {
+    font-size: 9px;
+  }
+
+  .trend-col:hover::after {
+    display: none;
+  }
+
+  .bar-table,
+  .data-table {
+    font-size: 11px;
+  }
+
+  .bar-table th,
+  .bar-table td,
+  .data-table th,
+  .data-table td {
+    padding: 3px 3px;
+  }
+
+  .bar-table thead th,
+  .data-table thead th,
+  .bar-cut td,
+  .overdue-list .age {
+    font-size: 10px;
+  }
+
+  .bar {
+    height: 7px;
+    margin-top: 2px;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .overdue-list a {
+    min-height: 0;
+    padding: 2px 0;
+  }
+
+  .overdue-what {
+    font-size: 11px;
+  }
+}
