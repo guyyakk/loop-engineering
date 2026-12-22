@@ -116,6 +116,30 @@ describe('ปิด spec แล้วแต่ยังไม่ commit', () => 
   })
 })
 
+describe('ระหว่างรวม main เข้ามาใน branch', () => {
+  /** worktree ที่กำลังรวม main ซึ่งเพิ่งมี spec ใหม่ที่ปิดแล้ว */
+  function merging() {
+    const root = repo()
+    const other = tree(root, 'other')
+    commit(other, { 'a.js': '1' })
+    commit(root, { 'docs/tasks/2026-11-01-from-main.md': spec('เสร็จ') })
+    git(other, ['merge', '-q', '--no-commit', '--no-ff', 'main'])
+    return { root, other }
+  }
+
+  test('spec ที่มากับ main และเหมือนใน main ทุกตัวอักษร ไม่ใช่งานค้าง', () => {
+    const { root } = merging()
+    assert.deepEqual(problems(root), [])
+    assert.deepEqual(survey(root, NOW).trees[1].specs, [])
+  })
+
+  test('spec ที่มากับ main แต่แก้เพิ่มต้องเจอ', () => {
+    const { root, other } = merging()
+    write(other, 'docs/tasks/2026-11-01-from-main.md', `${spec('เสร็จ')}\nแก้เพิ่ม\n`)
+    assert.deepEqual(problems(root), ['other:\n     - ปิด spec แล้วแต่ยังไม่ commit: from-main'])
+  })
+})
+
 describe('ไฟล์ที่ไม่ได้ commit นาน', () => {
   test(`ครบ ${STALE_DAYS} วันต้องเจอ แม้ในโฟลเดอร์เดียวกันมีไฟล์ที่เพิ่งแก้`, () => {
     const root = repo()

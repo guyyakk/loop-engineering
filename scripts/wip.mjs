@@ -64,8 +64,10 @@ function localCommitsOf(tree) {
 }
 
 /** spec ที่ไฟล์ยังไม่อยู่ใน main หรือแก้ค้างอยู่ */
-function specsOf(tree, inBase, uncommitted) {
+function specsOf(tree, base, inBase, uncommitted) {
   const pending = new Set(uncommitted.map((file) => file.path))
+  // ระหว่างรวม main เข้ามา git นับ spec ของ main เป็นไฟล์ที่ยังไม่ commit ทั้งที่เหมือนใน main ทุกตัวอักษร
+  const differs = new Set(git(tree, 'diff', '--name-only', '-z', base, '--', TASKS).split('\0'))
   let names = []
   try {
     names = readdirSync(join(tree, TASKS))
@@ -75,7 +77,7 @@ function specsOf(tree, inBase, uncommitted) {
   return names
     .filter((name) => SPEC_NAME.test(name))
     .map((name) => ({ name, isNew: !inBase.has(name), committed: !pending.has(TASKS + name) }))
-    .filter((spec) => spec.isNew || !spec.committed)
+    .filter((spec) => spec.isNew || (!spec.committed && differs.has(TASKS + spec.name)))
     .map((spec) => ({ ...spec, status: readSpec(join(tree, TASKS, spec.name)).status }))
 }
 
@@ -126,7 +128,7 @@ export function survey(repo, now = Date.now()) {
   const age = (ms) => Math.floor((now - ms) / DAY)
   const trees = worktreesOf(repo).map((tree) => {
     const files = uncommittedOf(tree.path)
-    return { ...tree, files, commits: localCommitsOf(tree.path), specs: specsOf(tree.path, inBase, files) }
+    return { ...tree, files, commits: localCommitsOf(tree.path), specs: specsOf(tree.path, base, inBase, files) }
   })
 
   const problems = clashes(trees, inBase, base)
