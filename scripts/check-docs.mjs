@@ -12,7 +12,7 @@ export const CHECK_STATUSES = ['Pass', 'Pass-จำลอง', 'ตรวจโ�
 
 const [WORKING, DONE, WAITING, BLOCKED] = SPEC_STATUSES
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-desktop', 'target'])
-const SPEC_NAME = /^\d{4}-\d{2}-\d{2}-.+\.md$/
+export const SPEC_NAME = /^\d{4}-\d{2}-\d{2}-.+\.md$/
 const CHECKBOX = /^[-*+]\s+\[([ xX])\]\s+(.*)$/
 const LINK = /\]\(\s*<?([^)\s>]+)/g
 
@@ -167,7 +167,7 @@ function maxRound(lines) {
   return Math.max(-1, ...rounds)
 }
 
-function readSpec(path) {
+export function readSpec(path) {
   const text = withoutHidden(read(path))
   const sections = sectionsOf(text)
   const statusLine = text.match(/^\**Status\**\s*:\s*\**\s*(.*)$/m)
