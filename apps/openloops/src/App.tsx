@@ -3,11 +3,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { makeAssist } from './aiClient'
 import { CaptureForm } from './components/CaptureForm'
 import { DataPage, type ImportMode } from './components/DataPage'
+import { DayPage } from './components/DayPage'
 import { Icon, Logo } from './components/Icon'
 import { LoopCard } from './components/LoopCard'
 import { ShutdownWizard, type RitualResult } from './components/ShutdownWizard'
-import { SimpleForm } from './components/SimpleForm'
-import { SimpleView } from './components/SimpleView'
 import { Attention } from './components/Attention'
 import { PlanAssist } from './components/PlanAssist'
 import { TodayPanel } from './components/TodayPanel'
@@ -37,6 +36,7 @@ import {
 import { backupAgeDays, backupFileName, backupReminder, makeBackup, mergeBackup, type Backup } from './domain/backup'
 import { DEFAULT_SETTINGS, buildWeek, computeDayLoad, type Particle } from './domain/capacity'
 import { addDays, formatLongDay, nextWorkday, startOfWeek, toDateKey, withDay } from './domain/dates'
+import { moveTo, pageName, rename, tick, type Page } from './domain/daypage'
 import {
   HORIZON_LABEL,
   applyDraft,
@@ -48,7 +48,6 @@ import {
   isClosed,
   isTray,
   planValueOf,
-  progress,
   projectsOf,
   scheduleOn,
   setStatus,
@@ -59,7 +58,6 @@ import {
 } from './domain/loop'
 import { briefMessage, nudgesFor, pendingNotifications, shutdownMessage } from './domain/nudges'
 import { reviewDue } from './domain/rituals'
-import { applySimpleEdit, simpleDraft, valuesOf, type SimpleValues } from './domain/simple'
 import { isDesktop } from './desktop'
 import { downloadText } from './download'
 import { permissionState, showNotification } from './notifier'
@@ -68,12 +66,10 @@ import { useCalendar } from './useCalendar'
 type Editing = { mode: 'create'; draft: LoopDraft } | { mode: 'edit'; loop: Loop }
 /** undo คืนสภาพก่อนเปลี่ยน; long = การเปลี่ยนใหญ่ (พิธี, นำเข้า) ให้เวลาเลิกทำนานขึ้น */
 type Toast = { message: string; undo?: () => Promise<void>; long?: boolean }
-type View = 'today' | 'week' | 'month' | 'history' | 'shutdown' | 'review' | 'data'
+type View = 'today' | 'week' | 'shutdown' | 'review' | 'data'
 
 const VIEWS: Record<string, View> = {
   '#week': 'week',
-  '#month': 'month',
-  '#history': 'history',
   '#shutdown': 'shutdown',
   '#review': 'review',
   '#data': 'data',
@@ -147,15 +143,14 @@ function planLabel(target: PlanValue, today: string): string {
 export function App() {
   const loops = useLiveQuery(() => allLoops(), [])
   const today = useToday()
-  const route = useView()
+  const view = useView()
   const storedSettings = useLiveQuery(() => getSettings(), [])
   const settings = storedSettings ?? DEFAULT_SETTINGS
   // รอโหลดการตั้งค่าก่อน จะได้ไม่กระพริบเป็นโหมดง่ายแล้วค่อยเปลี่ยน
   const ready = storedSettings !== undefined
   const simple = ready && !settings.detailed
   const detailed = ready && settings.detailed
-  const view: View = detailed && (route === 'month' || route === 'history') ? 'today' : route
-  const listView = view === 'today' || view === 'week' || view === 'month' || view === 'history'
+  const listView = view === 'today' || view === 'week'
   const todayBusy = useLiveQuery(() => getBusy(today), [today]) ?? 0
   const [weekOffset, setWeekOffset] = useState(0)
   const weekStart = addDays(startOfWeek(today), weekOffset * 7)
@@ -164,7 +159,6 @@ export function App() {
   const weekRows = useLiveQuery(() => getDays(thisWeek, addDays(thisWeek, 6)), [thisWeek])
   const [editing, setEditing] = useState<Editing | null>(null)
   const [detailId, setDetailId] = useState<string | null>(null)
-  const [simpleEditId, setSimpleEditId] = useState<string | null>(null)
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set())
   const [toast, setToast] = useState<Toast | null>(null)
   const [dismissedOn, setDismissedOn] = useState<string | null>(readDismissed)
@@ -172,7 +166,6 @@ export function App() {
   const aiConfig = useLiveQuery(() => getAiConfig(), [])
   const dialogRef = useRef<HTMLDialogElement>(null)
   const detailRef = useRef<HTMLDialogElement>(null)
-  const simpleRef = useRef<HTMLDialogElement>(null)
 
   const groups = useMemo(() => groupLoops(loops ?? [], today), [loops, today])
   const projects = useMemo(() => projectsOf(loops ?? []), [loops])
@@ -195,7 +188,6 @@ export function App() {
   )
   const postponeDate = nextWorkday(today, settings.workdays)
   const detail = detailId ? (loops ?? []).find((l) => l.id === detailId) ?? null : null
-  const simpleEdit = simpleEditId ? (loops ?? []).find((l) => l.id === simpleEditId) ?? null : null
   const shutdownAt = weekRows?.find((d) => d.date === today)?.shutdownAt
   const shutdownDates = (weekRows ?? []).filter((d) => d.shutdownAt).map((d) => d.date)
   const showBackupPrompt =
@@ -254,32 +246,23 @@ export function App() {
 
   useModal(dialogRef, editing !== null)
   useModal(detailRef, detail !== null)
-  useModal(simpleRef, simpleEdit !== null)
 
   const openCapture = useCallback((horizon: Horizon = 'week') => {
     setEditing({ mode: 'create', draft: emptyDraft(horizon) })
   }, [])
 
+  // โหมดง่ายไม่ต้องกด N: เริ่มพิมพ์จากตรงไหนก็ลงบรรทัดว่างเลย
   useEffect(() => {
+    if (!detailed) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return
       if (isTyping(e.target) || document.querySelector('dialog[open]')) return
       e.preventDefault()
-      if (!simple) {
-        openCapture()
-        return
-      }
-      // โหมดง่าย: ไปที่ช่องเพิ่มงานของแท็บนี้ ถ้าอยู่หน้าอื่นกลับไปแท็บวันนี้ก่อน
-      const input = document.querySelector<HTMLInputElement>('[data-quick-add]')
-      if (input) input.focus()
-      else {
-        window.location.hash = ''
-        window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-quick-add]')?.focus(), 50)
-      }
+      openCapture()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openCapture, simple])
+  }, [openCapture, detailed])
 
   useEffect(() => {
     if (!toast) return
@@ -295,23 +278,13 @@ export function App() {
     setEditing(null)
   }
 
-  async function addSimple(values: SimpleValues) {
-    await saveLoop(createLoop(simpleDraft(values), new Date()))
+  async function moveRow(loop: Loop, target: Page) {
+    await saveLoop(moveTo(loop, target, today, new Date()))
+    setToast({ message: `ย้าย "${loop.title}" ไป${pageName(target, today)}แล้ว`, undo: () => saveLoops([loop]) })
   }
 
-  /** ติ๊ก = เสร็จ (งานยังอยู่แต่จางลง), ติ๊กออก = กลับมาเป็นงานค้าง */
-  async function toggleSimple(loop: Loop) {
-    await saveLoop(setStatus(loop, loop.status === 'done' ? 'active' : 'done', new Date()))
-  }
-
-  async function saveSimpleEdit(loop: Loop, values: SimpleValues) {
-    await saveLoop(applySimpleEdit(loop, values, new Date()))
-    setSimpleEditId(null)
-  }
-
-  async function deleteSimple(loop: Loop) {
+  async function deleteRow(loop: Loop) {
     await saveLoop(setStatus(loop, 'dropped', new Date()))
-    setSimpleEditId(null)
     setToast({ message: `ลบ "${loop.title}" แล้ว`, undo: () => saveLoops([loop]) })
   }
 
@@ -452,34 +425,44 @@ export function App() {
   )
 
   return (
-    <div className={`app${detailed && view === 'week' ? ' wide' : ''}`}>
-      <header className="top">
-        <div className="brand">
-          <Logo />
-          <div>
-            <h1>OpenLoops</h1>
-            <p className="muted">{formatLongDay(today)}</p>
+    <div className={`app${detailed && view === 'week' ? ' wide' : ''}${simple && listView ? ' dp-wide' : ''}`}>
+      {!(simple && listView) && (
+        <header className="top">
+          <div className="brand">
+            <Logo />
+            <div>
+              <h1>OpenLoops</h1>
+              <p className="muted">{formatLongDay(today)}</p>
+            </div>
           </div>
-        </div>
-        {detailed && (
-          <>
-            <nav className="tabs" aria-label="มุมมอง">
-              <a href="#" aria-current={view === 'today' ? 'page' : undefined}>
-                วันนี้
-              </a>
-              <a href="#week" aria-current={view === 'week' ? 'page' : undefined}>
-                สัปดาห์
-              </a>
-            </nav>
-            <button type="button" className="primary capture-btn" onClick={() => openCapture()}>
-              <Icon name="plus" /> จดงาน <kbd>N</kbd>
-            </button>
-          </>
-        )}
-      </header>
+          {detailed && (
+            <>
+              <nav className="tabs" aria-label="มุมมอง">
+                <a href="#" aria-current={view === 'today' ? 'page' : undefined}>
+                  วันนี้
+                </a>
+                <a href="#week" aria-current={view === 'week' ? 'page' : undefined}>
+                  สัปดาห์
+                </a>
+              </nav>
+              <button type="button" className="primary capture-btn" onClick={() => openCapture()}>
+                <Icon name="plus" /> จดงาน <kbd>N</kbd>
+              </button>
+            </>
+          )}
+        </header>
+      )}
 
       {simple && loops && listView && (
-        <>
+        <DayPage
+          loops={loops}
+          today={today}
+          onPut={(loop) => void saveLoop(loop)}
+          onTick={(loop, page) => void saveLoop(tick(loop, page, today, new Date()))}
+          onRename={(loop, title) => void saveLoop(rename(loop, title, new Date()))}
+          onMove={(loop, target) => void moveRow(loop, target)}
+          onDelete={(loop) => void deleteRow(loop)}
+        >
           {backupPrompt}
           {isDesktop() && loops.length === 0 && (
             <p className="field-note">
@@ -487,15 +470,7 @@ export function App() {
               <a href="#data">นำเข้าที่นี่</a>
             </p>
           )}
-          <SimpleView
-            loops={loops}
-            today={today}
-            view={view as 'today' | 'week' | 'month' | 'history'}
-            onAdd={(values) => void addSimple(values)}
-            onToggle={(loop) => void toggleSimple(loop)}
-            onOpen={(loop) => setSimpleEditId(loop.id)}
-          />
-        </>
+        </DayPage>
       )}
 
       {detailed && loops && loops.length === 0 && (
@@ -683,21 +658,6 @@ export function App() {
             </div>
             <LoopCard loop={detail} {...cardProps} open onToggle={() => setDetailId(null)} />
           </div>
-        )}
-      </dialog>
-
-      <dialog ref={simpleRef} className="sheet" onClose={() => setSimpleEditId(null)} aria-label="แก้ไขงาน">
-        {simpleEdit && (
-          <SimpleForm
-            key={simpleEdit.id}
-            mode="edit"
-            initial={valuesOf(simpleEdit)}
-            today={today}
-            steps={progress(simpleEdit)}
-            onSave={(values) => void saveSimpleEdit(simpleEdit, values)}
-            onCancel={() => setSimpleEditId(null)}
-            onDelete={() => void deleteSimple(simpleEdit)}
-          />
         )}
       </dialog>
 

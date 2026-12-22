@@ -1,6 +1,6 @@
 # Epic: OpenLoops — planner ที่ไม่ยอมให้งานค้างกลางทาง (ร่าง)
 
-> สถานะ: **กำลังทำ** — spec 1–10 เสร็จ (MVP ครบ พร้อมการสำรองข้อมูล, Google Calendar, ผู้ช่วย AI และแอป Windows) — spec หลักตัวนี้เป็นตัวเชื่อมไปยัง spec ย่อยเท่านั้น ตามหัวข้อ "Scale" ใน [LOOP_WORKFLOW.md](../LOOP_WORKFLOW.md) จึงไม่มี acceptance criteria ของตัวเอง
+> สถานะ: **กำลังทำ** — spec 1–10, 12, 13 เสร็จ (MVP ครบ พร้อมการสำรองข้อมูล, Google Calendar, ผู้ช่วย AI, แอป Windows และหน้าจดแล้วติ๊ก) เหลือ spec 14 ใช้บน iPad — spec หลักตัวนี้เป็นตัวเชื่อมไปยัง spec ย่อยเท่านั้น ตามหัวข้อ "Scale" ใน [LOOP_WORKFLOW.md](../LOOP_WORKFLOW.md) จึงไม่มี acceptance criteria ของตัวเอง
 
 ## Outcome
 
@@ -49,8 +49,12 @@
 | 6 | [`2026-09-25-openloops-6-backup.md`](2026-09-25-openloops-6-backup.md) ✅ | ส่งออก/นำเข้าไฟล์สำรอง, เตือนให้สำรอง (แทรกตามที่ผู้ใช้ขอ หลังเห็นข้อมูลใน browser หาย) | MVP |
 | 7 | [`2026-09-25-openloops-7-calendar.md`](2026-09-25-openloops-7-calendar.md) ✅ (รอทดสอบ login Google จริง) | ดึงช่วงไม่ว่างจาก Google Calendar มาคำนวณเวลาว่าง (จองเวลาทำงานลงปฏิทินแยกไป spec ภายหลัง เพราะต้องใช้สิทธิ์เขียน) | v2 |
 | 8 | [`2026-09-25-openloops-8-ai-assist.md`](2026-09-25-openloops-8-ai-assist.md) ✅ (รอทดสอบกับ Claude API จริง) | จดงานด้วยภาษาไทยธรรมดา, แนะนำแผนเช้า, แตกงานใหญ่เป็นขั้น (Claude API ด้วย key ของผู้ใช้) | v2 |
-| 10 | [`2026-10-01-openloops-10-simple-mode.md`](2026-10-01-openloops-10-simple-mode.md) ✅ | โหมดง่ายเป็นค่าเริ่มต้น: แท็บ วันนี้/สัปดาห์นี้/เดือนนี้/ย้อนดู ติ๊กแล้วจาง (ผู้ใช้บอกว่าหน้าจอเวลาว่างยังใช้ยาก) ของเดิมย้ายไปโหมดละเอียด | v3 |
+| 10 | [`2026-10-01-openloops-10-simple-mode.md`](2026-10-01-openloops-10-simple-mode.md) ✅ | โหมดง่ายเป็นค่าเริ่มต้น: แท็บ วันนี้/สัปดาห์นี้/เดือนนี้/ย้อนดู ติ๊กแล้วจาง (ผู้ใช้บอกว่าหน้าจอเวลาว่างยังใช้ยาก) ของเดิมย้ายไปโหมดละเอียด (หน้าจอแบบแท็บถูกแทนด้วย spec 13) | v3 |
 | 9 | [`2026-09-25-openloops-9-desktop.md`](2026-09-25-openloops-9-desktop.md) ✅ (รอทดสอบ tray และแจ้งเตือนบนเครื่องจริง) | แอป Windows ด้วย Tauri: tray, Ctrl+Alt+N จดงานด่วน, แจ้งเตือนของ Windows (ผู้ใช้เลือกแทน LINE เพราะ LINE Notify ปิดบริการแล้ว) | v3 |
+| 11 | [`2026-10-29-openloops-11-eslint.md`](2026-10-29-openloops-11-eslint.md) (รอผล CI หลัง push) | ตั้ง ESLint และขั้น Lint ใน CI | v3 |
+| 12 | [`2026-11-04-openloops-12-demo-data.md`](2026-11-04-openloops-12-demo-data.md) ✅ | ชุดข้อมูลตัวอย่างโหลดซ้ำได้ด้วย `/?seed=demo` บนเครื่องนักพัฒนา | v3 |
+| 13 | [`2026-11-04-openloops-13-day-page.md`](2026-11-04-openloops-13-day-page.md) ✅ (รอทดสอบหน้าต่างจดงานด่วนในแอป Windows) | หน้าเดียวของแต่ละวัน จดแล้วติ๊ก ย้ายจากตัวลอง Put and Check แทนหน้าจอแบบแท็บ | v3 |
+| 14 | ยังไม่สร้าง รอผู้ใช้เลือกวิธีซิงก์ | เปิดแอปบน iPad และซิงก์ข้อมูลกับคอม รวมถึงตรวจการเขียนด้วย Apple Pencil บนเครื่องจริง | v3 |
 
 ## Human decision needed
 

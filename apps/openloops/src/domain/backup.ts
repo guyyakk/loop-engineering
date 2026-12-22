@@ -110,6 +110,7 @@ function parseLoop(raw: unknown): Loop {
     carriedOn: orNull(raw.carriedOn, isDateKey),
   }
   if (isDateKey(raw.carriedFrom)) loop.carriedFrom = raw.carriedFrom
+  if (isDateKey(raw.listedOn)) loop.listedOn = raw.listedOn
   // ลูปที่รอคนอื่นต้องมีคนที่รอ ไม่เช่นนั้นหน้าจอจะแสดงผิด
   if (loop.status === 'waiting' && !loop.waitingOn) throw new BackupError('รอคนอื่นแต่ไม่มีชื่อคน')
   return loop

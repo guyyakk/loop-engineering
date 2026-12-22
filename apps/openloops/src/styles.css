@@ -2014,218 +2014,564 @@ dialog.sheet::backdrop {
   background: var(--surface);
 }
 
-/* ---------- simple mode ---------- */
+/* ---------- โหมดง่าย: หน้าเดียวของแต่ละวัน ---------- */
 
-.simple {
+/* สีเข้มคืองานที่เหลือ สีจางคืองานที่ทำแล้ว */
+.dp {
+  --row: 56px;
   display: grid;
-  gap: 14px;
-  margin-top: 16px;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 56px);
 }
 
-.stabs {
+/* นิ้วและ Apple Pencil ต้องการแถวสูงกว่าเมาส์ */
+@media (pointer: coarse) {
+  .dp {
+    --row: 64px;
+  }
+}
+
+.app.dp-wide {
+  max-width: 1040px;
+}
+
+.dp-compact {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px 20px 24px;
+}
+
+.dp-compact .dp-tally b {
+  font-size: 28px;
+}
+
+.dp-side {
   position: sticky;
-  top: 8px;
-  z-index: 5;
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-
-.stabs a {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 4px;
-  border-radius: 9px;
-  font-size: 14px;
-  color: var(--text-2);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.stabs a:hover {
-  color: var(--text);
-}
-
-.stabs a[aria-current='page'] {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 500;
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.stabs .count {
-  min-width: 0;
-  margin-left: 5px;
-}
-
-.stabs a[aria-current='page'] .count {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.tab-list,
-.history {
-  display: grid;
-  gap: 10px;
-}
-
-.history {
-  justify-items: stretch;
-}
-
-.history > .summary {
-  margin: 0;
-}
-
-.quick-add {
+  top: 16px;
+  align-self: start;
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  min-width: 0;
 }
 
-.quick-add input[data-quick-add] {
-  min-height: 44px;
-  font-size: 16px;
-}
-
-.due-row {
+.dp-week-nav {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 14px;
 }
 
-.due-row .field-label {
-  font-size: 12px;
+button.dp-nav {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
 }
 
-.tasks {
+/* ใช้ลูกศรลงตัวเดิม หมุนให้ชี้ซ้ายขวา */
+.dp-nav .icon {
+  transform: rotate(90deg);
+}
+
+.dp-nav-next .icon {
+  transform: rotate(-90deg);
+}
+
+.dp-days {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.task {
+button.dp-day {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  transition: opacity 0.2s, background 0.2s;
-}
-
-input.task-check {
-  width: 22px;
-  height: 22px;
-  margin-top: 1px;
-  cursor: pointer;
-}
-
-button.task-main {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  padding: 0;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
   border: 0;
-  background: transparent;
-  text-align: left;
-  font-size: inherit;
-}
-
-button.task-main:hover {
-  background: transparent;
-}
-
-button.task-main:hover .task-title {
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-}
-
-.task-title {
+  background: none;
+  color: var(--text-2);
   font-size: 15px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
+  text-align: left;
 }
 
-.task-meta {
+.dp-day-name {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+
+button.dp-day[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+button.dp-day.is-today .dp-day-name {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.dp-dots {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  margin-left: auto;
 }
 
-.tag {
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 20px;
-  white-space: nowrap;
+.dp-dots i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
-.tag-danger {
-  background: var(--danger-soft);
-  color: var(--danger);
+.dp-dots i.o {
+  box-shadow: inset 0 0 0 1.5px var(--text);
 }
 
-.tag-warn {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-.tag-info {
-  background: var(--info-soft);
-  color: var(--info);
-}
-
-/* งานที่ทำเสร็จ: ยังอยู่ แต่จางลง จะได้ย้อนดูได้ว่าทำไปแล้วจริง */
-.task[data-done='true'] {
-  background: transparent;
+.dp-dots i.d {
+  background: var(--text-3);
   opacity: 0.55;
 }
 
-.task[data-done='true'] .task-title {
+.dp-dots em {
+  color: var(--text-3);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.dp-later {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.dp-later-count {
+  margin-left: auto;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-page {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.dp-head {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--text);
+}
+
+/* สูงเท่าปุ่ม "กลับวันนี้" รายการจะได้ไม่ขยับตอนสลับวัน */
+.dp-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-height: 44px;
+}
+
+.dp-head h1 {
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.dp-date {
   color: var(--text-2);
-  text-decoration: line-through;
+  font-size: 15px;
 }
 
-.task[data-done='true']:hover {
-  opacity: 0.85;
+button.dp-link {
+  align-self: center;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 15px;
 }
 
-.done-head {
-  margin: 10px 0 0;
-  font-size: 13px;
+.dp-tally {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 28px;
+}
+
+.dp-tally > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.dp-tally b {
+  font-size: 48px;
   font-weight: 500;
-  color: var(--text-2);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
-.history-day h3 {
-  margin: 6px 0;
-  font-size: 14px;
-  font-weight: 500;
+.dp-t-left {
+  color: var(--text);
 }
 
-.simple-form .spacer {
+.dp-t-done {
+  color: var(--text-3);
+}
+
+.dp-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.dp-row-main {
+  display: flex;
+  align-items: stretch;
+}
+
+.dp-tap {
+  position: relative;
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: var(--row);
+  padding-block: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
-button.danger-text {
+.dp-tap:has(.dp-cb:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+input.dp-cb {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dp-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  color: var(--accent);
+  transition: background 0.15s, border-color 0.15s, transform 0.08s;
+}
+
+.dp-mark .icon {
+  stroke-width: 2.6;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.dp-tap:active .dp-mark {
+  transform: scale(0.88);
+}
+
+.dp-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  transition: color 0.18s;
+}
+
+.dp-note {
+  flex: none;
+  max-width: 40%;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-note[data-tone='warn'] {
+  color: var(--warn);
+}
+
+.dp-note[data-tone='danger'] {
   color: var(--danger);
+}
+
+.dp-note[data-tone='info'] {
+  color: var(--info);
+}
+
+/* งานที่ทำแล้วอยู่ที่เดิม แค่จางลง ไม่ขีดฆ่าเพราะเส้นทับตัวอักษรไทยแล้วอ่านยาก */
+.dp-row.is-done .dp-mark {
+  border-color: transparent;
+  background: var(--accent-soft);
+}
+
+.dp-row.is-done .dp-mark .icon {
+  opacity: 1;
+}
+
+.dp-row.is-done .dp-text,
+.dp-row.is-done .dp-note {
+  color: var(--text-3);
+}
+
+button.dp-more {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+}
+
+button.dp-more .icon {
+  stroke-width: 3;
+}
+
+input.dp-edit {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--row);
+  margin-left: 42px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+  border-radius: 0;
+  background: transparent;
+  font-size: 18px;
+  outline: 0;
+}
+
+.dp-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 12px 42px;
+}
+
+.dp-panel button,
+.dp-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.dp-date-chip input {
+  width: auto;
+  max-width: 150px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+}
+
+.dp-panel button.dp-danger {
+  color: var(--danger);
+}
+
+.dp-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: var(--row);
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.dp-line[hidden] {
+  display: none;
+}
+
+.dp-line .dp-mark {
+  border: 2px dashed var(--border-strong);
+}
+
+.dp-lines.is-past .dp-line .dp-mark {
+  border: 2px solid transparent;
+  background: var(--accent-soft);
+}
+
+.dp-lines.is-past .dp-line .dp-mark .icon {
+  opacity: 1;
+}
+
+.dp-line input {
+  flex: 1;
+  min-width: 0;
+  height: var(--row);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 18px;
+  outline: 0;
+}
+
+.dp-line:focus-within {
+  border-bottom-color: var(--accent);
+  box-shadow: 0 1px 0 var(--accent);
+}
+
+.dp-hint {
+  margin: 12px 0 0 42px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.dp-page > .ritual-prompt,
+.dp-page > .field-note {
+  margin-top: 16px;
+}
+
+@media (hover: hover) {
+  button.dp-more {
+    opacity: 0;
+  }
+
+  .dp-row:hover button.dp-more,
+  .dp-row:focus-within button.dp-more,
+  button.dp-more[aria-expanded='true'] {
+    opacity: 1;
+  }
+
+  button.dp-more:hover {
+    color: var(--text);
+  }
+
+  .dp-tap:hover .dp-mark {
+    border-color: var(--accent);
+  }
+
+  .dp-row.is-done .dp-tap:hover .dp-mark {
+    border-color: transparent;
+  }
+
+  button.dp-nav:hover,
+  button.dp-day:hover {
+    background: var(--accent-soft);
+  }
+
+  button.dp-day[aria-pressed='true']:hover {
+    background: var(--surface);
+  }
+
+  .dp-panel button:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* จอแคบ: แถบวันขึ้นไปอยู่ด้านบน */
+@media (max-width: 680px) {
+  .dp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .dp-side {
+    position: static;
+  }
+
+  .dp-days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .dp-days button.dp-day {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    min-height: 64px;
+    padding: 8px 2px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .dp-day-name {
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  /* แถวเดียวพอ จุดกลวง (งานที่เหลือ) มาก่อนเสมอ */
+  .dp-dots {
+    justify-content: center;
+    max-height: 8px;
+    margin-left: 0;
+    overflow: hidden;
+  }
+
+  .dp-dots em {
+    display: none;
+  }
+
+  .dp-note {
+    max-width: 34%;
+  }
+
+  .dp-panel,
+  .dp-hint {
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  input.dp-edit {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp *,
+  .dp *::before,
+  .dp *::after {
+    transition: none;
+  }
 }
 
 .app-foot {

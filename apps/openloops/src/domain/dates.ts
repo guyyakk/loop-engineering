@@ -90,6 +90,19 @@ export function formatLongDay(key: DateKey): string {
   return longFmt.format(fromDateKey(key))
 }
 
+const weekdayFmt = new Intl.DateTimeFormat('th-TH', { weekday: 'long' })
+const dayMonthFmt = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long' })
+
+/** "วันพุธ" */
+export function formatWeekday(key: DateKey): string {
+  return weekdayFmt.format(fromDateKey(key))
+}
+
+/** "4 พฤศจิกายน" */
+export function formatDayMonth(key: DateKey): string {
+  return dayMonthFmt.format(fromDateKey(key))
+}
+
 export type DueTone = 'overdue' | 'today' | 'soon' | 'later'
 
 export function dueTone(due: DateKey, today: DateKey): DueTone {

@@ -163,3 +163,19 @@ describe('simple mode fields in backups', () => {
     expect(oldResult.ok && oldResult.backup.settings.detailed).toBe(false)
   })
 })
+
+describe('day page fields in backups', () => {
+  it('keeps the first listed day, drops an invalid one, and still reads files without it', () => {
+    const backup = JSON.parse(JSON.stringify(sample()))
+    const read = () => {
+      const result = parseBackup(JSON.stringify(backup))
+      return result.ok ? result.backup.loops[0].listedOn : 'rejected'
+    }
+
+    expect(read()).toBe('2026-09-25')
+    backup.loops[0].listedOn = 'เมื่อวาน'
+    expect(read()).toBeUndefined()
+    delete backup.loops[0].listedOn
+    expect(read()).toBeUndefined()
+  })
+})
