@@ -95,5 +95,7 @@ jobs:
         run: node --test scripts/check-docs.test.mjs
       - name: Test CI local runner
         run: node --test scripts/ci-local.test.mjs
+      - name: Test work-in-progress report
+        run: node --test scripts/wip.test.mjs
       - name: Check docs
         run: node scripts/check-docs.mjs

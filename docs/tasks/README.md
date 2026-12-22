@@ -2,6 +2,7 @@
 
 เก็บ spec ของงานที่กำลังทำหรือเพิ่งเสร็จในโฟลเดอร์นี้ โดยตั้งชื่อแบบ `YYYY-MM-DD-ชื่อสั้น.md`
 
+ก่อนเปิด spec ใหม่ รัน `node scripts/wip.mjs` ดูว่าเรื่องเดียวกันหรือเลขเดียวกันมีใน worktree อื่นแล้วหรือไม่
 เริ่มจากคัดลอก [TASK_SPEC.md](../../templates/TASK_SPEC.md) แล้วกรอก Outcome และ Acceptance criteria ก่อนสั่ง AI ทำงาน
 ดูตัวอย่างที่กรอกครบแล้วได้ที่ [EXAMPLE-fix-readme-broken-link.md](EXAMPLE-fix-readme-broken-link.md)
 
