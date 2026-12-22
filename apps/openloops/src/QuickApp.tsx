@@ -2,12 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { makeAssist } from './aiClient'
 import { CaptureForm } from './components/CaptureForm'
-import { SimpleForm } from './components/SimpleForm'
+import { DayPage } from './components/DayPage'
 import { allLoops, getAiConfig, getSettings, saveLoop } from './db'
 import { DEFAULT_SETTINGS } from './domain/capacity'
 import { toDateKey } from './domain/dates'
+import { tick } from './domain/daypage'
 import { createLoop, emptyDraft, projectsOf, type LoopDraft } from './domain/loop'
-import { simpleDraft, type SimpleValues } from './domain/simple'
 
 interface Props {
   /** ซ่อนหน้าต่างนี้ (ในแอป Windows) */
@@ -19,7 +19,7 @@ interface Props {
 const focusTitle = () => document.querySelector<HTMLElement>('[data-autofocus]')?.focus()
 
 /**
- * หน้าต่างจดงานด่วน (Ctrl+Alt+N): มีแค่ฟอร์มจดงาน บันทึกแล้วหน้าต่างหายไป
+ * หน้าต่างจดงานด่วน (Ctrl+Alt+N): โหมดง่ายเป็นหน้าวันนี้แบบย่อ โหมดละเอียดเป็นฟอร์มจดงาน บันทึกแล้วหน้าต่างหายไป
  * ไม่ยกงานข้ามวัน ไม่แจ้งเตือน ไม่ซิงก์ปฏิทิน เพราะเป็นหน้าที่ของหน้าต่างหลัก
  */
 export function QuickApp({ onHide, onShow }: Props) {
@@ -70,9 +70,6 @@ export function QuickApp({ onHide, onShow }: Props) {
     close()
   }
 
-  // โหมดง่าย: ฟอร์มสั้น ชื่องาน + รายการ + เสร็จภายใน, เริ่มที่ "วันนี้"
-  const simpleStart: SimpleValues = { title: '', tab: 'today', dueDate: null }
-
   return (
     <main className="quick-app">
       {stored === undefined ? null : settings.detailed ? (
@@ -87,13 +84,13 @@ export function QuickApp({ onHide, onShow }: Props) {
           ai={ai}
         />
       ) : (
-        <SimpleForm
-          key={round}
-          mode="create"
-          initial={simpleStart}
+        <DayPage
+          compact
+          loops={loops ?? []}
           today={today}
-          onSave={(values) => void save(simpleDraft(values))}
-          onCancel={close}
+          onPut={(loop) => void saveLoop(loop)}
+          onTick={(loop, page) => void saveLoop(tick(loop, page, today, new Date()))}
+          onAfterEnter={close}
         />
       )}
     </main>

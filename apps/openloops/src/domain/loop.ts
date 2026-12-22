@@ -37,6 +37,8 @@ export interface Loop {
   carriedOn: DateKey | null
   /** วันแผนเดิมก่อนถูกยก (ไม่มีในข้อมูลก่อน spec 3) */
   carriedFrom?: DateKey | null
+  /** วันแรกที่งานนี้ขึ้นรายการของวัน การยกข้ามวันไม่เปลี่ยนค่านี้ ย้ายวันเองถึงเปลี่ยน (ไม่มีในข้อมูลก่อน spec 13) */
+  listedOn?: DateKey
 }
 
 export interface LoopDraft {
@@ -149,6 +151,7 @@ export function createLoop(draft: LoopDraft, now: Date, id: string = newId()): L
     rolloverCount: 0,
     plannedDate: draft.horizon === 'today' ? toDateKey(now) : null,
     carriedOn: null,
+    ...(draft.horizon === 'today' ? { listedOn: toDateKey(now) } : {}),
   }
 }
 
@@ -233,6 +236,7 @@ export function setHorizon(loop: Loop, horizon: Horizon, now: Date): Loop {
     ...loop,
     horizon,
     plannedDate: horizon === 'today' ? toDateKey(now) : null,
+    listedOn: horizon === 'today' ? toDateKey(now) : undefined,
     carriedOn: null,
     updatedAt: ts,
   }
@@ -255,6 +259,7 @@ export function scheduleOn(loop: Loop, date: DateKey, now: Date): Loop {
     ...loop,
     horizon: 'week',
     plannedDate: date,
+    listedOn: date,
     carriedOn: null,
     rolloverCount: loop.rolloverCount + (leavingToday ? 1 : 0),
     updatedAt: now.toISOString(),

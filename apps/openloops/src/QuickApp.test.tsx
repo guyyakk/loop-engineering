@@ -22,7 +22,7 @@ function setup() {
   return { onHide, show: () => show(), user: userEvent.setup() }
 }
 
-const title = () => screen.getByLabelText('ชื่องาน') as HTMLInputElement
+const title = () => screen.getByLabelText('จดงาน') as HTMLInputElement
 
 describe('quick capture window', () => {
   it('saves with Enter, hides the window and starts a fresh form', async () => {
