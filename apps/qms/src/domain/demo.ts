@@ -1,4 +1,17 @@
 import type { Photo } from './backup'
+import {
+  addAction,
+  cancelCapa,
+  checkCapa,
+  findingText,
+  linkNcr,
+  nextCapaNo,
+  openCapa,
+  problemKey,
+  saveCause,
+  tickAction,
+  type Capa,
+} from './capa'
 import { addDays, daysBetween, fromDateKey, toDateKey, type DateKey } from './dates'
 import { newId } from './id'
 import { DEFAULT_LISTS, type Lists } from './lists'
@@ -286,10 +299,130 @@ function at(day: DateKey, hours: number, minutes = 0): Date {
   return d
 }
 
-/** เพิ่มเมื่อเปลี่ยนชุดข้อมูลตัวอย่าง ฐานข้อมูลตัวอย่างที่เป็นชุดเก่าจะได้ชุดใหม่เองตอนเปิด ?demo — 2 = มีประวัติย้อนหลังสำหรับหน้าภาพรวม (QMS spec 2) */
-export const DEMO_VERSION = 2
+// ---------- CAPA ตัวอย่าง ----------
+// ครบทุกสถานะ: ปิดแล้ว (แก้ได้ผล แล้วภายหลังเกิดซ้ำ → เตือนในหน้ารายการ CAPA), รอตรวจผล (ลูกค้าแจ้ง),
+// กำลังแก้ไข (มีงานเลยกำหนด และวันนี้พบปัญหาเดิมอีกใบให้ลองผูก), หาสาเหตุ (เกินกำหนด) และยกเลิก
 
-export function demoData(now: Date): { ncrs: Ncr[]; photos: Photo[]; lists: Lists } {
+const SPCC_THICKNESS = problemKey({ defectType: 'ขนาดไม่ได้ตามสเปก', product: 'แผ่นเหล็ก SPCC 1.2 มม.' })
+
+function demoCapas(ncrs: Ncr[], today: DateKey): Capa[] {
+  const day = (daysAgo: number, hours: number, minutes = 0) => at(addDays(today, -daysAgo), hours, minutes)
+  const after = (from: DateKey, days: number, hours: number, minutes = 0) => at(addDays(from, days), hours, minutes)
+  const live = ncrs.filter((n) => n.status !== 'cancelled')
+  const sample = (daysAgo: number, product: string, defectType: string) =>
+    live.find((n) => n.foundOn === addDays(today, -daysAgo) && n.product === product && n.defectType === defectType)
+  const capas: Capa[] = []
+  const open = (ncr: Ncr, owner: string, when: Date) =>
+    openCapa(
+      ncr,
+      owner,
+      nextCapaNo(
+        capas.map((c) => c.no),
+        when.getFullYear(),
+      ),
+      when,
+    )
+
+  // ปิดแล้ว: ปัญหาจากประวัติย้อนหลังที่แก้แล้วไม่เกิดซ้ำจนตรวจผล — เลือกความหนาแผ่นเหล็ก SPCC ก่อน
+  // เพราะตัวอย่างล่าสุดใบแรก (24 วันก่อน) เป็นปัญหานี้ จึงเห็นการเตือน "เกิดซ้ำหลังแก้ไข"
+  const quiet = (n: Ncr) => !live.some((m) => problemKey(m) === problemKey(n) && m.foundOn > n.foundOn && m.foundOn <= addDays(n.foundOn, 38))
+  const older = live.filter((n) => n.status === 'closed' && n.foundOn <= addDays(today, -63) && quiet(n)).sort((a, b) => b.foundOn.localeCompare(a.foundOn))
+  const source = older.find((n) => problemKey(n) === SPCC_THICKNESS) ?? older[0]
+  if (source) {
+    const d = source.foundOn
+    const spcc = problemKey(source) === SPCC_THICKNESS
+    let capa = open(source, 'วิภา', after(d, 1, 10))
+    const before = live.filter((n) => n.id !== source.id && problemKey(n) === problemKey(source) && n.foundOn >= addDays(d, -89) && n.foundOn <= d)
+    for (const n of before.slice(-2)) capa = linkNcr(capa, n, after(d, 1, 10, 5))
+    capa = saveCause(
+      capa,
+      {
+        whys: spcc
+          ? ['แผ่นเหล็กจากผู้ขายหนาเกินพิกัด', 'ผู้ขายเปลี่ยนม้วนเหล็กต้นทางโดยไม่ได้แจ้ง', 'ข้อตกลงคุณภาพกับผู้ขายไม่ได้กำหนดให้แจ้งการเปลี่ยนแปลงและแนบผลวัดทุกล็อต']
+          : ['ของเสียหลุดไปขั้นถัดไป', 'ไม่มีจุดตรวจก่อนส่งต่อ', 'มาตรฐานงานไม่ได้กำหนดวิธีและความถี่ในการตรวจ'],
+        by: 'วิภา',
+      },
+      after(d, 2, 14),
+    )
+    const [first, second] = spcc
+      ? [
+          { text: 'แจ้งผู้ขายแก้ไขและขอผลวัดความหนาแนบมากับทุกล็อต', owner: 'วิภา' },
+          { text: 'วัดความหนา 5 จุดทุกล็อตตอนรับเข้า', owner: 'มาลี' },
+        ]
+      : [
+          { text: 'เพิ่มจุดตรวจก่อนส่งต่อและแก้มาตรฐานงาน', owner: 'วิภา' },
+          { text: 'อบรมพนักงานตามมาตรฐานงานใหม่', owner: 'สมชาย' },
+        ]
+    capa = addAction(capa, { ...first, due: addDays(d, 9) }, after(d, 2, 14, 10), 'demo-a1')
+    capa = addAction(capa, { ...second, due: addDays(d, 9) }, after(d, 2, 14, 12), 'demo-a2')
+    capa = tickAction(capa, 'demo-a1', after(d, 6, 11))
+    capa = tickAction(capa, 'demo-a2', after(d, 7, 16))
+    capa = checkCapa(capa, { effective: true, note: '', by: 'ประเสริฐ' }, findingText(capa, ncrs, addDays(d, 38)), after(d, 38, 10))
+    capas.push(capa)
+  }
+
+  // รอตรวจผล: ลูกค้าแจ้งชิ้นงานร้าว แก้เสร็จเมื่อ 8 วันก่อน
+  const complaint = sample(17, 'ฝาครอบ A-120', 'บุบ แตก ร้าว')
+  if (complaint) {
+    let capa = open(complaint, 'วิภา', day(16, 9, 30))
+    capa = saveCause(
+      capa,
+      {
+        whys: ['ชิ้นงานกระแทกกันระหว่างขนส่งไปลูกค้า', 'วางชิ้นงานในกล่องสองชั้นโดยไม่มีแผ่นกันกระแทก', 'มาตรฐานการบรรจุ WI-PK-03 ไม่ได้ระบุวัสดุกันกระแทกสำหรับรุ่นนี้'],
+        by: 'วิภา',
+      },
+      day(15, 14),
+    )
+    capa = addAction(capa, { text: 'ใส่แผ่นกันกระแทกระหว่างชั้นในกล่อง A-120', owner: 'สมชาย', due: addDays(today, -10) }, day(15, 14, 10), 'demo-b1')
+    capa = addAction(capa, { text: 'แก้ WI-PK-03 และอบรมแผนกแพ็ก', owner: 'วิภา', due: addDays(today, -8) }, day(15, 14, 12), 'demo-b2')
+    capa = tickAction(capa, 'demo-b1', day(11, 16))
+    capa = tickAction(capa, 'demo-b2', day(8, 15))
+    capas.push(capa)
+  }
+
+  // กำลังแก้ไข: รอยขีดข่วนที่ไลน์ปั๊ม 2 เกิดซ้ำ มีงานเลยกำหนด 1 งาน
+  const scratch = sample(15, 'ฝาครอบ A-120', 'รอยขีดข่วนหรือผิวไม่สวย')
+  if (scratch) {
+    let capa = open(scratch, 'วิภา', day(14, 10))
+    const earlier = sample(21, 'ฝาครอบ A-120', 'รอยขีดข่วนหรือผิวไม่สวย')
+    if (earlier) capa = linkNcr(capa, earlier, day(14, 10, 5))
+    capa = saveCause(
+      capa,
+      {
+        whys: [
+          'ชิ้นงานเสียดสีกันตอนเรียงลงลัง',
+          'วางชิ้นงานซ้อนกันโดยไม่มีแผ่นคั่น',
+          'แผ่นคั่นหมดบ่อยและไม่มีที่เก็บสำรองข้างไลน์',
+          'ไม่ได้กำหนดจำนวนแผ่นคั่นขั้นต่ำและคนเติมประจำกะ',
+        ],
+        by: 'วิภา',
+      },
+      day(12, 15),
+    )
+    capa = addAction(capa, { text: 'ทำชั้นเก็บแผ่นคั่นสำรองข้างไลน์ปั๊ม 2', owner: 'สมชาย', due: addDays(today, -5) }, day(12, 15, 10), 'demo-c1')
+    capa = addAction(capa, { text: 'กำหนดแผ่นคั่นขั้นต่ำ 50 แผ่น ให้หัวหน้ากะเติมทุกต้นกะ', owner: 'อนันต์', due: addDays(today, -2) }, day(12, 15, 12), 'demo-c2')
+    capa = addAction(capa, { text: 'อบรมพนักงานไลน์ปั๊ม 2 เรื่องการเรียงชิ้นงานลงลัง', owner: 'วิภา', due: addDays(today, 5) }, day(12, 15, 14), 'demo-c3')
+    capa = tickAction(capa, 'demo-c1', day(6, 11))
+    capas.push(capa)
+  }
+
+  // หาสาเหตุ: สีตลับ C-9 ผิด เปิดมา 9 วันแล้วยังไม่ได้หาสาเหตุ (เกินกำหนด 7 วัน)
+  const color = sample(10, 'ตลับ C-9', 'สีผิดหรือไม่สม่ำเสมอ')
+  if (color) capas.push(open(color, 'สมชาย', day(9, 11)))
+
+  // ยกเลิก: มอเตอร์เสียจากผู้ขาย จัดการกับผู้ขายแทน
+  const motor = sample(7, 'ชุดประกอบ B-45', 'ทดสอบการทำงานไม่ผ่าน')
+  if (motor) {
+    const capa = open(motor, 'วิภา', day(6, 10))
+    capas.push(cancelCapa(capa, { by: 'วิภา', reason: 'มอเตอร์เสียจากผู้ขาย — ให้ผู้ขายแก้และส่งผลการแก้ไขมาแทน' }, day(6, 13)))
+  }
+  return capas
+}
+
+/** เพิ่มเมื่อเปลี่ยนชุดข้อมูลตัวอย่าง ฐานข้อมูลตัวอย่างที่เป็นชุดเก่าจะได้ชุดใหม่เองตอนเปิด ?demo — 2 = มีประวัติย้อนหลังสำหรับหน้าภาพรวม (QMS spec 2), 3 = มี CAPA (spec 3) */
+export const DEMO_VERSION = 3
+
+export function demoData(now: Date): { ncrs: Ncr[]; photos: Photo[]; capas: Capa[]; lists: Lists } {
   const today = toDateKey(now)
   const recent = SAMPLES.map(({ daysAgo, ...s }): Planned => ({ ...s, found: addDays(today, -daysAgo) }))
   // เรียงตามวันที่พบอยู่แล้ว (ประวัติจบก่อนตัวอย่างล่าสุดใบแรก) เลข NCR จึงเรียงตามเวลาที่บันทึก
@@ -335,5 +468,10 @@ export function demoData(now: Date): { ncrs: Ncr[]; photos: Photo[]; lists: List
     ncrs.push(ncr)
     if (photo) photos.push(photo)
   })
-  return { ncrs, photos, lists: { ...DEFAULT_LISTS, people: ['วิภา', 'สมชาย', 'อนันต์', 'มาลี', 'ประเสริฐ'], lastStage: 'in-process' } }
+  return {
+    ncrs,
+    photos,
+    capas: demoCapas(ncrs, today),
+    lists: { ...DEFAULT_LISTS, people: ['วิภา', 'สมชาย', 'อนันต์', 'มาลี', 'ประเสริฐ'], lastStage: 'in-process' },
+  }
 }
