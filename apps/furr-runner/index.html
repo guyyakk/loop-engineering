@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Furr Runner</title>
+    <meta name="claude:search" content="Furr Runner is a 3D animal racing game in Thai that plays in the browser, in the style of Tales Runner. Pick a cat, dog, sheep, goat, elephant, horse or cow, then run, double-jump, dash and use a special skill against six computer rivals on three courses: golden rice fields, a temple fair at night and a misty mountain. Bright cartoon look, keyboard or touch controls, best times kept on the device." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#2f9fe0" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Furr Runner" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="สนามแข่ง Furr Runner"></canvas>
+    <div id="pad"></div>
+
+    <div id="boot"><p>Furr Runner</p><span>กำลังปลุกสัตว์ทั้ง 7 ตัว…</span></div>
+
+    <main id="menu" hidden>
+      <h1><canvas id="logo" role="img" aria-label="Furr Runner"></canvas></h1>
+      <fieldset id="cast"><legend class="quiet">เลือกตัวละคร</legend></fieldset>
+      <form id="card">
+        <header>
+          <b id="bib"></b>
+          <div><h2 id="name"></h2><p id="line"></p></div>
+        </header>
+        <div class="body">
+          <dl id="stats"></dl>
+          <p id="power"></p>
+          <fieldset id="courses"><legend>ด่าน</legend></fieldset>
+          <fieldset id="levels"><legend>คู่แข่ง</legend></fieldset>
+          <p id="keys" class="fine">
+            <span><kbd>←</kbd><kbd>→</kbd> เลี้ยว</span> <span><kbd>Space</kbd> กระโดด กดซ้ำกลางอากาศได้</span> <span><kbd>F</kbd> แดช</span> <span><kbd>E</kbd> ท่าไม้ตาย</span>
+          </p>
+        </div>
+        <footer>
+          <button id="start" class="main" type="submit">ลงสนาม</button>
+          <button id="mute" class="round" type="button" aria-label="เปิดหรือปิดเสียง"></button>
+        </footer>
+      </form>
+    </main>
+
+    <section id="hud" hidden>
+      <div id="place" aria-label="อันดับ"><b>1</b><span>/7</span></div>
+      <div id="route" aria-hidden="true"><i></i></div>
+      <div id="corner"><time id="time">0:00.00</time><button id="pause" class="round" type="button" aria-label="หยุดชั่วคราว"></button></div>
+      <p id="call" aria-live="assertive"></p>
+      <p id="toast" aria-live="polite"></p>
+      <p id="tip" hidden></p>
+      <div id="energy"><label>แรง</label><div><i></i></div></div>
+      <div id="stick" hidden><i></i></div>
+      <div id="buttons">
+        <button id="skill" type="button"><span class="face"></span><em>E</em><small></small></button>
+        <button id="dash" type="button"><svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7M13 5l7 7-7 7" /></svg><small>แดช</small></button>
+        <button id="jump" type="button"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7" /></svg><small>กระโดด</small></button>
+      </div>
+    </section>
+
+    <section id="paused" class="sheet" role="dialog" aria-modal="true" aria-labelledby="paused-title" hidden>
+      <div class="panel">
+        <h2 id="paused-title">พักเหนื่อย</h2>
+        <button id="resume" class="main" type="button">วิ่งต่อ</button>
+        <button id="retry" type="button">เริ่มสนามนี้ใหม่</button>
+        <button id="quit" type="button">เปลี่ยนตัวละครหรือด่าน</button>
+      </div>
+    </section>
+
+    <section id="result" class="sheet side" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="panel">
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="result-note"></p>
+        <ol id="table"></ol>
+        <button id="again" class="main" type="button">วิ่งอีกรอบ</button>
+        <div class="pair">
+          <button id="next" type="button"></button>
+          <button id="back" type="button">เปลี่ยนตัวละคร</button>
+        </div>
+      </div>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

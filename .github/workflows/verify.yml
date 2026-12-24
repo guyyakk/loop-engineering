@@ -68,6 +68,30 @@ jobs:
       - name: Build
         run: npm run build
 
+  # --- apps/furr-runner (Vite + TypeScript + three.js) — docs/tasks/2026-12-24-furr-runner.md ---
+  furr-runner:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/furr-runner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/furr-runner/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build:artifact
+
   # --- apps/canslim (Node ล้วน ไม่มี dependency) ------------------------
   canslim:
     runs-on: ubuntu-latest
