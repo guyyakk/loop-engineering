@@ -3,6 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export type V3 = readonly [number, number, number]
 
+const transform = (p: V3, s: V3 | number, r: V3): THREE.Matrix4 =>
+  new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s))
+
 /** รวมรูปทรงง่าย ๆ หลายชิ้นเป็น geometry เดียวที่มีสีต่อจุด เพื่อวาดด้วย draw call เดียว */
 export class Kit {
   private readonly parts: THREE.BufferGeometry[] = []
@@ -11,8 +14,7 @@ export class Kit {
   constructor(private readonly round = 20) {}
 
   add(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, p: V3 = [0, 0, 0], s: V3 | number = 1, r: V3 = [0, 0, 0]): this {
-    const scale = typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s)
-    geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), scale))
+    geo.applyMatrix4(transform(p, s, r))
     geo.deleteAttribute('uv')
     // รวมกันได้เฉพาะ geometry ที่มี index เหมือนกันหมด
     if (!geo.index) geo.setIndex([...Array(geo.getAttribute('position').count).keys()])
@@ -64,6 +66,15 @@ export class Kit {
     }
     return this
   }
+  /** ย้ายทุกชิ้นของอีกชุดมารวม โดยวาง ขยาย และหมุนไปพร้อมกัน */
+  join(other: Kit, p: V3 = [0, 0, 0], s: V3 | number = 1, r: V3 = [0, 0, 0]): this {
+    const m = transform(p, s, r)
+    for (const geo of other.parts.splice(0)) this.parts.push(geo.applyMatrix4(m))
+    return this
+  }
+  get empty(): boolean {
+    return this.parts.length === 0
+  }
   build(): THREE.BufferGeometry {
     const merged = mergeGeometries(this.parts)
     this.parts.forEach((g) => g.dispose())
@@ -112,7 +123,7 @@ export function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) 
   if (g) draw(g)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = 8
   return texture
 }
 
@@ -120,11 +131,12 @@ export function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) 
 export function disposeTree(root: THREE.Object3D): void {
   root.traverse((o) => {
     if (o instanceof THREE.InstancedMesh) o.dispose()
-    if (!(o instanceof THREE.Mesh)) return
+    if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.LineSegments)) return
     o.geometry.dispose()
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      const map = (m as THREE.MeshBasicMaterial).map
+      const { map, emissiveMap } = m as THREE.MeshLambertMaterial
       map?.dispose()
+      emissiveMap?.dispose()
       m.dispose()
     }
   })

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Furr Runner</title>
-    <meta name="claude:search" content="Furr Runner is a 3D animal racing game in Thai that plays in the browser, in the style of Tales Runner. Pick a cat, dog, sheep, goat, elephant, horse or cow, then run, double-jump, dash and use a special skill against six computer rivals on three courses: golden rice fields, a temple fair at night and a misty mountain. Bright cartoon look, keyboard or touch controls, best times kept on the device." />
+    <meta name="claude:search" content="Furr Runner is a 3D animal racing game in Thai, in the style of Tales Runner. Pick a cat, dog, sheep, goat, elephant, horse or cow and race on six courses: rice fields, a beach, a night temple fair, a snowy hill, a misty mountain and city rooftops. Run in any direction, double-jump, dash, bump and stomp rivals, use seven items and turn into a raging form. Race six computer rivals, or meet up to six friends in the lounge and race together live. Win coins to buy clothes, fur dyes and trails in the shop. Daily missions, best times and trophies. Keyboard or touch controls, bright cartoon look." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#2f9fe0" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -12,37 +12,145 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <canvas id="view" aria-label="สนามแข่ง Furr Runner"></canvas>
+    <canvas id="view" aria-label="ภาพเกม Furr Runner"></canvas>
     <div id="pad"></div>
+    <div id="tags"></div>
 
     <div id="boot"><p>Furr Runner</p><span>กำลังปลุกสัตว์ทั้ง 7 ตัว…</span></div>
 
-    <main id="menu" hidden>
+    <main id="lobby" hidden>
       <h1><canvas id="logo" role="img" aria-label="Furr Runner"></canvas></h1>
-      <fieldset id="cast"><legend class="quiet">เลือกตัวละคร</legend></fieldset>
-      <form id="card">
+      <p id="bubble" aria-hidden="true" hidden></p>
+      <nav id="doors">
+        <button id="to-shop" type="button"><span data-icon="shop"></span><span><b>ร้านค้า</b><i class="coin"></i><small></small></span></button>
+        <button id="me" type="button"><img alt="" /><span><b></b><small>แตะเพื่อดูหรือแก้ไข</small></span></button>
+        <button id="to-lounge" type="button"><span data-icon="friends"></span><span><b>ห้องนั่งเล่น</b><small></small></span></button>
+      </nav>
+
+      <form id="setup" class="board">
         <header>
-          <b id="bib"></b>
-          <div><h2 id="name"></h2><p id="line"></p></div>
+          <h2>ห้องนั่งรอ</h2>
+          <button id="how" type="button">วิธีเล่น</button>
+          <button id="mute" class="round" type="button" aria-label="เปิดหรือปิดเสียงและการสั่น"></button>
         </header>
         <div class="body">
-          <dl id="stats"></dl>
-          <p id="power"></p>
-          <fieldset id="courses"><legend>ด่าน</legend></fieldset>
-          <fieldset id="levels"><legend>คู่แข่ง</legend></fieldset>
-          <p id="keys" class="fine">
-            <span><kbd>←</kbd><kbd>→</kbd> เลี้ยว</span> <span><kbd>Space</kbd> กระโดด กดซ้ำกลางอากาศได้</span> <span><kbd>F</kbd> แดช</span> <span><kbd>E</kbd> ท่าไม้ตาย</span>
-          </p>
+          <fieldset id="courses" class="picks"><legend>ด่าน</legend></fieldset>
+          <fieldset id="rules"><legend>กติกาห้อง</legend>
+            <input type="checkbox" role="switch" id="rule-items" /><label for="rule-items"><b>ไอเทม</b><span>เก็บกล่องไว้แกล้งหรือช่วยตัวเอง</span></label>
+            <input type="checkbox" role="switch" id="rule-stomp" /><label for="rule-stomp"><b>เหยียบหัว</b><span>กระโดดลงหัว อีกฝ่ายแบน เราเด้ง</span></label>
+          </fieldset>
+          <fieldset id="levels" class="picks"><legend>คู่แข่ง</legend></fieldset>
+          <fieldset id="daily"><legend id="daily-title">ภารกิจวันนี้</legend><ul id="daily-list"></ul></fieldset>
         </div>
-        <footer>
-          <button id="start" class="main" type="submit">ลงสนาม</button>
-          <button id="mute" class="round" type="button" aria-label="เปิดหรือปิดเสียง"></button>
+        <footer><button id="start" class="main" type="submit">เริ่มแข่ง</button></footer>
+      </form>
+
+      <section id="card" class="board" role="dialog" aria-labelledby="card-name" hidden>
+        <header class="bibbed">
+          <b class="bib"></b>
+          <div><h2 id="card-name" class="name"></h2><p class="line"></p></div>
+          <button class="round close" type="button" aria-label="ปิด"></button>
+        </header>
+        <div class="body">
+          <dl class="stats"></dl>
+          <ul id="worn"></ul>
+          <p class="power"></p>
+        </div>
+        <footer><button id="edit" class="main" type="button">แก้ไข</button></footer>
+      </section>
+
+      <section id="help" class="board" role="dialog" aria-labelledby="help-title" hidden>
+        <header>
+          <h2 id="help-title">วิธีเล่น</h2>
+          <button class="round close" type="button" aria-label="ปิด"></button>
+        </header>
+        <div class="body">
+          <dl class="keys">
+            <dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>วิ่งไปทางที่กด หน้า หลัง ข้าง หรือเฉียง</dd>
+            <dt><kbd>Space</kbd></dt><dd>กระโดด กดซ้ำกลางอากาศได้อีกครั้ง</dd>
+            <dt><kbd>F</kbd></dt><dd>กดค้างไว้เพื่อแดช</dd>
+            <dt><kbd>F</kbd><kbd>Space</kbd></dt><dd>กระโดดตอนแดช = กระโดดพุ่ง ไปไกลและเร็วขึ้น ใช้แรงนิดหน่อย</dd>
+            <dt><kbd>Q</kbd></dt><dd>ใช้ไอเทม</dd>
+            <dt><kbd>E</kbd></dt><dd>แปลงร่างเมื่อเกจเต็ม</dd>
+          </dl>
+          <dl class="fingers">
+            <dt>ครึ่งซ้ายของจอ</dt><dd>ลากนิ้วไปทางที่อยากวิ่ง</dd>
+            <dt>กระโดด</dt><dd>แตะซ้ำกลางอากาศได้อีกครั้ง</dd>
+            <dt>แดช</dt><dd>กดค้างไว้</dd>
+            <dt>แดช + กระโดด</dt><dd>กดแดชค้างแล้วแตะกระโดด = กระโดดพุ่ง</dd>
+            <dt>กล่องไอเทม</dt><dd>แตะเพื่อใช้ของที่เก็บได้</dd>
+            <dt>รูปหน้าเรา</dt><dd>แตะเพื่อแปลงร่างเมื่อเกจเต็ม</dd>
+          </dl>
+          <ul class="tricks">
+            <li><b>ชน</b>วิ่งเข้าใส่แรง ๆ อีกฝ่ายจะหยุด ค่าแรงชนมากกว่าได้เปรียบ</li>
+            <li><b>เหยียบหัว</b>กระโดดลงบนหัว อีกฝ่ายแบน เราเด้งขึ้นและได้เกจ</li>
+            <li><b>แปลงร่าง</b>เกจเพิ่มเมื่อเด้ง เก็บดาว และเหยียบหัว เต็มแล้ววิ่งชนใครก็กระเด็น</li>
+            <li><b>พื้นพิเศษ</b>คลื่นซัดเราไปด้านข้าง กระโดดหลบได้ น้ำแข็งเร็วแต่ลื่น ทางเลื่อนสีเขียวพาไปข้างหน้า สีแดงพาถอยหลัง</li>
+            <li><b>เหรียญ</b>ได้จากอันดับ ดาว ภารกิจ และถ้วย ใช้ซื้อชุด สีขน และเอฟเฟกต์ในร้านค้า</li>
+          </ul>
+          <h3>ในกล่องมีอะไรบ้าง</h3>
+          <ul id="kinds"></ul>
+        </div>
+      </section>
+    </main>
+
+    <main id="lounge" hidden>
+      <form id="party" class="board">
+        <header>
+          <h1>ห้องนั่งเล่น</h1>
+          <claude-share hidden><button id="invite" type="button">ชวนเพื่อน</button></claude-share>
+          <button id="out" class="round" type="button" aria-label="กลับห้องนั่งรอ"></button>
+        </header>
+        <div class="body">
+          <p id="party-note" role="status" hidden></p>
+          <ul id="people" aria-label="คนในห้อง"></ul>
+          <label id="nick-row"><span>ชื่อที่เพื่อนเห็น</span><input id="nick" type="text" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="done" /></label>
+          <div id="greets" role="group" aria-label="ทักทาย"></div>
+        </div>
+        <footer class="two">
+          <button id="dress-up" type="button">แต่งตัว</button>
+          <button id="race-all" class="main" type="submit"></button>
         </footer>
       </form>
     </main>
 
+    <main id="room" hidden>
+      <h1 id="room-title">ห้องตัวละคร</h1>
+      <fieldset id="cast"><legend class="quiet">เลือกตัวละคร</legend></fieldset>
+      <form id="closet" class="board">
+        <header class="bibbed">
+          <b class="bib"></b>
+          <div><h2 class="name"></h2><p class="line"></p></div>
+        </header>
+        <div class="body">
+          <dl class="stats"></dl>
+          <fieldset id="slots" class="tabs"><legend class="quiet">เปลี่ยนส่วนไหน</legend></fieldset>
+          <div id="gear"></div>
+          <p class="power"></p>
+        </div>
+        <footer class="two">
+          <button id="browse" type="button"><span data-icon="shop"></span><span>ร้านค้า<small><i class="coin"></i><span id="closet-coins"></span></small></span></button>
+          <button id="done" class="main" type="submit">เสร็จแล้ว</button>
+        </footer>
+      </form>
+      <section id="shop" class="board" aria-labelledby="shop-title" hidden>
+        <header>
+          <h2 id="shop-title">ร้านค้า</h2>
+          <p class="purse" aria-label="เหรียญที่มี"><i class="coin"></i><b id="purse"></b></p>
+          <button id="leave" class="round" type="button" aria-label="ออกจากร้าน"></button>
+        </header>
+        <div class="body">
+          <fieldset id="shelves" class="tabs"><legend class="quiet">หมวดสินค้า</legend></fieldset>
+          <fieldset id="wares"><legend class="quiet">ของในร้าน</legend></fieldset>
+        </div>
+        <footer><p id="ware-note" aria-live="polite"></p><button id="buy" class="main" type="button"></button></footer>
+      </section>
+    </main>
+
     <section id="hud" hidden>
+      <div id="ink" aria-hidden="true" hidden></div>
       <div id="place" aria-label="อันดับ"><b>1</b><span>/7</span></div>
+      <div id="effects"></div>
       <div id="route" aria-hidden="true"><i></i></div>
       <div id="corner"><time id="time">0:00.00</time><button id="pause" class="round" type="button" aria-label="หยุดชั่วคราว"></button></div>
       <p id="call" aria-live="assertive"></p>
@@ -51,7 +159,8 @@
       <div id="energy"><label>แรง</label><div><i></i></div></div>
       <div id="stick" hidden><i></i></div>
       <div id="buttons">
-        <button id="skill" type="button"><span class="face"></span><em>E</em><small></small></button>
+        <button id="item" type="button" aria-label="ใช้ไอเทม"><img alt="" hidden /><em>Q</em><small></small></button>
+        <button id="rage" type="button" aria-label="แปลงร่าง"><span class="face"></span><em>E</em><small>แปลงร่าง</small></button>
         <button id="dash" type="button"><svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7M13 5l7 7-7 7" /></svg><small>แดช</small></button>
         <button id="jump" type="button"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7" /></svg><small>กระโดด</small></button>
       </div>
@@ -62,7 +171,7 @@
         <h2 id="paused-title">พักเหนื่อย</h2>
         <button id="resume" class="main" type="button">วิ่งต่อ</button>
         <button id="retry" type="button">เริ่มสนามนี้ใหม่</button>
-        <button id="quit" type="button">เปลี่ยนตัวละครหรือด่าน</button>
+        <button id="quit" type="button">กลับห้องนั่งรอ</button>
       </div>
     </section>
 
@@ -70,12 +179,16 @@
       <div class="panel">
         <h2 id="result-title" tabindex="-1"></h2>
         <p id="result-note"></p>
+        <p id="deeds" hidden></p>
+        <p id="pay"></p>
         <ol id="table"></ol>
-        <button id="again" class="main" type="button">วิ่งอีกรอบ</button>
-        <div class="pair">
-          <button id="next" type="button"></button>
-          <button id="back" type="button">เปลี่ยนตัวละคร</button>
-        </div>
+        <footer>
+          <button id="again" class="main" type="button">วิ่งอีกรอบ</button>
+          <div class="pair">
+            <button id="next" type="button"></button>
+            <button id="back" type="button">กลับห้องนั่งรอ</button>
+          </div>
+        </footer>
       </div>
     </section>
     <script type="module" src="/src/main.ts"></script>
