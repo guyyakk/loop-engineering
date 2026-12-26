@@ -1,4 +1,4 @@
-import { it } from 'vitest'
+import { describe } from 'vitest'
 import { checkBalance } from './simulate'
 
-it('mist: ทุกตัวเข้าเส้น และทุกตัวมีโอกาสชนะโดยไม่มีตัวไหนชนะเกินครึ่ง', () => checkBalance('mist'), 30_000)
+describe('mist', () => checkBalance('mist'))

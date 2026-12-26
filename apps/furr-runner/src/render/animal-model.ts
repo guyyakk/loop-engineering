@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import type { Animal, AnimalId } from '../core/animals'
+import { BARE, type Outfit } from '../core/gear'
+import type { DyeId } from '../core/shop'
+import { HAT_FIT, hat, propeller, PROPELLER_Y, shoe, top } from './garments'
 import { Kit, paint, shell, toon, type V3 } from './kit'
 
 interface Look { fur: string; belly: string; dark: string; shirt: string; shorts: string; shoe: string; size: number; girth: number }
@@ -12,14 +15,31 @@ const LOOKS: Record<AnimalId, Look> = {
   horse: { fur: '#a4552d', belly: '#d99a63', dark: '#3b2119', shirt: '#7a4fc4', shorts: '#4a2b86', shoe: '#5fe0b0', size: 1.1, girth: 0.96 },
   cow: { fur: '#fdfaf4', belly: '#f6b9ad', dark: '#2e2a2f', shirt: '#19a7a0', shorts: '#0d625f', shoe: '#ff7fa0', size: 1.06, girth: 1.14 },
 }
+/** สีขนจากร้านค้า ทับสีเดิมสามส่วน: ขน ท้องกับปาก และลาย */
+export const COATS: Record<DyeId, Pick<Look, 'fur' | 'belly' | 'dark'>> = {
+  peach: { fur: '#ffb08f', belly: '#fff0e3', dark: '#e4744f' },
+  mint: { fur: '#8fe0c2', belly: '#effff7', dark: '#2f9880' },
+  sky: { fur: '#79c3f7', belly: '#ecf8ff', dark: '#2a6fb8' },
+  grape: { fur: '#b596f2', belly: '#f3ebff', dark: '#6440b4' },
+  candy: { fur: '#ff9ccb', belly: '#e4fbff', dark: '#58c5ea' },
+  night: { fur: '#4a5188', belly: '#c3ccf5', dark: '#20244d' },
+  gold: { fur: '#ffc72e', belly: '#fff4c9', dark: '#d88706' },
+}
 const INK = '#2b1d2a'
 /** สีเสื้อประจำตัว ใช้เป็นสีทีมบนหน้าจอด้วย */
 export const teamColor = (id: AnimalId): string => LOOKS[id].shirt
-const JOINTS = ['torso', 'head', 'earL', 'earR', 'armL', 'armR', 'legL', 'legR', 'tail'] as const
+/** สีขนที่เห็นจริง: สีเดิมของตัวนั้นหรือสีที่ย้อม */
+export const coat = (id: AnimalId, dye: DyeId | null): Pick<Look, 'fur' | 'belly' | 'dark'> => (dye ? COATS[dye] : LOOKS[id])
+/** ตัวกว้างแค่ไหนเมื่อเทียบกัน ใช้เลือกที่นั่ง */
+export const bulk = (id: AnimalId): number => LOOKS[id].size * LOOKS[id].girth
+/** back = ของที่สะพายหลัง, brow/blaze = คิ้วโกรธและเปลวไฟของร่างเกรี้ยวกราด, spin = ใบพัดบนหมวก */
+const JOINTS = ['torso', 'head', 'earL', 'earR', 'armL', 'armR', 'legL', 'legR', 'tail', 'back', 'brow', 'spin', 'blaze'] as const
 type Joint = (typeof JOINTS)[number]
+const ON_HEAD: readonly Joint[] = ['earL', 'earR', 'brow', 'spin']
 const PIVOT: Record<Joint, V3> = {
   torso: [0, 0.6, 0], head: [0, 1.2, 0], earL: [0.3, 0.62, 0], earR: [-0.3, 0.62, 0],
   armL: [0.33, 1.08, 0], armR: [-0.33, 1.08, 0], legL: [0.16, 0.6, 0], legR: [-0.16, 0.6, 0], tail: [0, 0.72, -0.28],
+  back: [0, 1.12, -0.24], brow: [0, 0, 0], spin: [0, PROPELLER_Y, 0], blaze: [0, 0, 0],
 }
 
 type Kits = Record<Joint, Kit>
@@ -30,13 +50,14 @@ function face(k: Kits, look: Look, o: { eyeY?: number; eyeX?: number; eyeZ?: num
   for (const side of [1, -1]) {
     k.head.ball(INK, [side * eyeX, eyeY, eyeZ], [0.075 * size, 0.108 * size, 0.05])
     k.head.ball('#ffffff', [side * eyeX + 0.022, eyeY + 0.042, eyeZ + 0.042], [0.028 * size, 0.034 * size, 0.018])
+    k.brow.box(INK, [side * eyeX, eyeY + 0.125 * size, eyeZ + 0.05], [0.19, 0.06, 0.06], [-0.15, side * 0.2, side * 0.5])
     k.head.ball('#ff9c93', [side * (eyeX + 0.13), eyeY - 0.13, eyeZ - 0.07], [0.06, 0.038, 0.04])
   }
   k.head.ball(look.fur, [0, 0.4, 0], [0.47, 0.44, 0.43])
 }
 
-/** ลักษณะเฉพาะของแต่ละตัว หันหน้าไปทาง +z */
-const FEATURES: Record<AnimalId, (k: Kits, l: Look) => void> = {
+/** ลักษณะเฉพาะของแต่ละตัว หันหน้าไปทาง +z, covered = ใส่หมวกคลุมหัว ขนบนหัวต้องลู่ลงไม่ให้ทะลุหมวก */
+const FEATURES: Record<AnimalId, (k: Kits, l: Look, covered: boolean) => void> = {
   cat(k, l) {
     face(k, l)
     for (const [ear, side] of SIDES) {
@@ -65,7 +86,7 @@ const FEATURES: Record<AnimalId, (k: Kits, l: Look) => void> = {
     k.tail.tube(l.fur, [[0, 0, 0], [0, 0.16, -0.18], [0, 0.42, -0.2], [0, 0.5, 0], [0, 0.34, 0.05]], 0.095, 0.7)
     k.torso.add(new THREE.TorusGeometry(0.22, 0.045, 8, 20), '#ffd23f', [0, 0.58, 0], 1, [Math.PI / 2, 0, 0])
   },
-  sheep(k, l) {
+  sheep(k, l, covered) {
     const skin = { ...l, fur: l.belly }
     face(k, skin, { eyeY: 0.42 })
     for (let i = 0; i < 26; i++) {
@@ -73,7 +94,7 @@ const FEATURES: Record<AnimalId, (k: Kits, l: Look) => void> = {
       const r = Math.sqrt(1 - Math.min(1, y * y))
       const a = i * 2.4
       const p: V3 = [Math.cos(a) * r * 0.43, 0.5 + y * 0.36, Math.sin(a) * r * 0.4 - 0.07]
-      if (p[2] < 0.17 || p[1] > 0.72) k.head.ball(l.fur, p, 0.16)
+      if (p[2] < 0.17 || p[1] > 0.72) k.head.ball(l.fur, p, covered && p[1] > 0.58 ? 0.08 : 0.16)
     }
     k.head.ball(l.dark, [0, 0.28, 0.42], [0.05, 0.03, 0.03])
     for (const [ear, side] of SIDES) k[ear].ball(skin.fur, [side * 0.22, -0.16, 0.05], [0.2, 0.08, 0.11], [0, 0, -side * 0.35])
@@ -104,7 +125,7 @@ const FEATURES: Record<AnimalId, (k: Kits, l: Look) => void> = {
     k.tail.tube(l.dark, [[0, 0, 0], [0, -0.06, -0.2], [0, -0.3, -0.26]], 0.04, 0.7)
     k.tail.ball(INK, [0, -0.36, -0.26], [0.06, 0.09, 0.06])
   },
-  horse(k, l) {
+  horse(k, l, covered) {
     face(k, l, { eyeX: 0.23, eyeZ: 0.35, eyeY: 0.5 })
     k.head.ball(l.fur, [0, 0.24, 0.36], [0.21, 0.2, 0.32], [0.35, 0, 0])
     k.head.ball(l.belly, [0, 0.15, 0.55], [0.19, 0.15, 0.15])
@@ -114,6 +135,7 @@ const FEATURES: Record<AnimalId, (k: Kits, l: Look) => void> = {
       k.head.ball(INK, [side * 0.08, 0.18, 0.68], [0.028, 0.035, 0.02])
     }
     for (const [y, z, r] of [[0.8, 0.26, 0.13], [0.9, 0.08, 0.16], [0.85, -0.14, 0.18], [0.7, -0.33, 0.18], [0.48, -0.43, 0.17], [0.26, -0.42, 0.15], [0.06, -0.36, 0.13]] as const) {
+      if (covered && y > 0.75) continue
       k.head.ball(l.dark, [0, y, z], [0.1, r, r])
     }
     k.tail.tube(l.dark, [[0, 0.02, 0], [0, 0.14, -0.2], [0, 0, -0.42], [0, -0.32, -0.5]], 0.12, 0.45)
@@ -151,13 +173,23 @@ function bibTexture(bib: number, color: string): THREE.Texture {
   })
 }
 
+/** เปลวไฟหยดน้ำปลายสะบัด สูง 1 หน่วย */
+export function flame(): THREE.BufferGeometry {
+  const side = [[0, 0], [0.42, 0.06], [0.56, 0.2], [0.5, 0.38], [0.3, 0.62], [0.12, 0.84], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y))
+  const geo = new THREE.LatheGeometry(side, 9)
+  const p = geo.getAttribute('position')
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + Math.sin(p.getY(i) * 4.2) * 0.14)
+  geo.computeVertexNormals()
+  return geo
+}
+
 export interface Pose {
   time: number
   dt: number
   speed: number
   grounded: boolean
   vy: number
-  mode: 'run' | 'down' | 'fall' | 'idle' | 'cheer'
+  mode: 'run' | 'down' | 'stun' | 'flat' | 'fall' | 'idle' | 'cheer' | 'sit'
   modeTime: number
   dashing: boolean
   steer: number
@@ -165,100 +197,190 @@ export interface Pose {
   /** ความทึบ 1 = ปกติ น้อยกว่านั้นเป็นเงาโปร่งแสง */
   solid: number
   blink: boolean
+  /** กำลังอยู่ในร่างเกรี้ยวกราด */
+  rage: boolean
 }
 
+/** ยืนเฉย ๆ ใช้เป็นฐานของท่าอื่น */
+export const REST: Pose = { time: 0, dt: 0, speed: 0, grounded: true, vy: 0, mode: 'idle', modeTime: 0, dashing: false, steer: 0, flip: 0, solid: 1, blink: false, rage: false }
+
 const ease = (now: number, to: number, dt: number, rate = 14): number => now + (to - now) * (1 - Math.exp(-rate * dt))
+/** ร่างเกรี้ยวกราดตัวโตขึ้นเท่านี้ */
+const GROW = 0.32
+const CALM = new THREE.Color(INK)
+const FURY = new THREE.Color('#c21a00')
+
+interface Part { joint: THREE.Group; skin: THREE.Mesh; line: THREE.Mesh; pre: THREE.Mesh }
 
 export class AnimalModel {
   /** วางบนพื้น หันหน้าไปทาง +z */
   readonly root = new THREE.Group()
   private readonly body = new THREE.Group()
-  private readonly joints = {} as Record<Joint, THREE.Group>
+  private readonly parts = {} as Record<Joint, Part>
   private readonly skin = toon()
   private readonly ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide })
+  private readonly fire = new THREE.MeshBasicMaterial({ vertexColors: true })
   private readonly bib: THREE.MeshBasicMaterial
+  private readonly plates: THREE.Mesh[] = []
   /** ใช้เฉพาะตอนโปร่งแสง: วาดความลึกก่อนโดยไม่ลงสี จะได้ไม่เห็นชิ้นส่วนซ้อนกันข้างใน */
   private readonly depth = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true })
-  private readonly solidOnly: THREE.Object3D[] = []
-  private readonly ghostOnly: THREE.Object3D[] = []
+  private readonly look: Look
+  private outfit: Outfit | null = null
+  private dye: DyeId | null = null
   private solid = 1
   private readonly phase: number
   private cycle = 0
   private lean = 0
   private pitch = 0
+  private rage = 0
 
   constructor(readonly animal: Animal) {
-    const look = LOOKS[animal.id]
+    const look = this.look = LOOKS[animal.id]
     this.phase = animal.bib
-    const kits = Object.fromEntries(JOINTS.map((j) => [j, new Kit()])) as Kits
-    this.buildBody(kits, look)
-    FEATURES[animal.id](kits, look)
     for (const name of JOINTS) {
-      const g = new THREE.Group()
-      g.position.set(...PIVOT[name])
-      const geo = kits[name].build()
-      const mesh = new THREE.Mesh(geo, this.skin)
-      mesh.castShadow = true
-      mesh.renderOrder = 2
-      const line = new THREE.Mesh(shell(geo, 0.022), this.ink)
-      const pre = new THREE.Mesh(geo, this.depth)
+      const joint = new THREE.Group()
+      joint.position.set(...PIVOT[name])
+      const skin = new THREE.Mesh(undefined, name === 'blaze' ? this.fire : this.skin)
+      skin.castShadow = name !== 'blaze'
+      skin.renderOrder = 2
+      const line = new THREE.Mesh(undefined, this.ink)
+      const pre = new THREE.Mesh(undefined, this.depth)
       pre.renderOrder = 1
       pre.visible = false
-      this.solidOnly.push(line)
-      this.ghostOnly.push(pre)
-      g.add(mesh, line, pre)
-      this.joints[name] = g
-      if (name === 'earL' || name === 'earR') this.joints.head.add(g)
-      else this.body.add(g)
+      joint.add(skin, line, pre)
+      this.parts[name] = { joint, skin, line, pre }
     }
-    this.joints.torso.scale.set(look.girth, 1, look.girth)
-    for (const [name, side] of [['armL', 1], ['armR', -1]] as const) this.joints[name].position.x = side * 0.33 * look.girth
-    for (const [name, side] of [['legL', 1], ['legR', -1]] as const) this.joints[name].position.x = side * 0.16 * look.girth
+    for (const name of JOINTS) (ON_HEAD.includes(name) ? this.parts.head.joint : this.body).add(this.parts[name].joint)
+    for (const name of ['torso', 'back'] as const) this.parts[name].joint.scale.set(look.girth, 1, look.girth)
+    this.parts.back.joint.position.z *= look.girth
+    for (const [arm, leg, side] of [['armL', 'legL', 1], ['armR', 'legR', -1]] as const) {
+      this.parts[arm].joint.position.x = side * 0.33 * look.girth
+      this.parts[leg].joint.position.x = side * 0.16 * look.girth
+    }
     this.bib = new THREE.MeshBasicMaterial({ map: bibTexture(animal.bib, look.shirt), alphaTest: 0.5 })
-    for (const back of [true, false]) {
+    for (const on of ['torso', 'back'] as const) {
       const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.32), this.bib)
-      plate.position.set(0, back ? 0.36 : 0.26, back ? -0.36 : 0.375)
-      plate.rotation.set(back ? 0.12 : -0.05, back ? Math.PI : 0, 0)
       plate.renderOrder = 3
-      this.joints.torso.add(plate)
+      this.parts[on].joint.add(plate)
+      this.plates.push(plate)
     }
+    this.plates[0].position.set(0, 0.26, 0.375)
+    this.plates[0].rotation.x = -0.05
     this.root.add(this.body)
     this.root.scale.setScalar(look.size)
+    this.dress(BARE)
   }
 
-  private buildBody(k: Kits, l: Look): void {
+  /** ปั้นตัวใหม่ตามชุด ทุกชิ้นรวมอยู่ใน geometry ของข้อต่อเดิม จำนวนครั้งที่วาดจึงเท่าเดิม */
+  dress(outfit: Outfit, dye: DyeId | null = null): boolean {
+    const old = this.outfit
+    if (old && old.hat === outfit.hat && old.top === outfit.top && old.shoes === outfit.shoes && this.dye === dye) return false
+    this.outfit = { ...outfit }
+    this.dye = dye
+    const { parts, animal: { id } } = this
+    const look = dye ? { ...this.look, ...COATS[dye] } : this.look
+    const kits = Object.fromEntries(JOINTS.map((j) => [j, new Kit()])) as Kits
+    this.buildBody(kits, look, outfit)
+    FEATURES[id](kits, look, outfit.hat === 'accel' || outfit.hat === 'power' || outfit.hat === 'control')
+    if (outfit.hat) {
+      const fit = HAT_FIT[id]
+      kits.head.join(hat(outfit.hat), [0, fit.y, 0], fit.s)
+      if (outfit.hat === 'accel') propeller(kits.spin)
+      parts.spin.joint.position.y = PROPELLER_Y * fit.s + fit.y
+    }
+    if (outfit.top) top(outfit.top, kits.torso, kits.back)
+    for (let i = 0; i < 12; i++) {
+      const a = i * 2.4
+      const out = 0.42 + (i % 2) * 0.13
+      kits.blaze.add(flame(), ['#ff5a1f', '#ffb02e', '#ffe27a'][i % 3], [Math.cos(a) * out, 0, Math.sin(a) * out], [0.24, 0.62 + (i % 3) * 0.2, 0.24], [Math.sin(a) * 0.3, i, -Math.cos(a) * 0.3])
+    }
+    for (const name of JOINTS) {
+      const { joint, skin, line, pre } = parts[name]
+      skin.geometry.dispose()
+      line.geometry.dispose()
+      const bare = kits[name].empty
+      for (const mesh of [skin, line, pre]) mesh.visible = !bare
+      joint.userData.bare = bare
+      if (bare) continue
+      skin.geometry = pre.geometry = kits[name].build()
+      line.geometry = shell(skin.geometry, 0.022)
+    }
+    // เบอร์หลังย้ายไปอยู่บนผ้าคลุม เป้บังมิดจึงซ่อน
+    const cape = outfit.top === 'control'
+    this.plates[1].visible = outfit.top !== 'accel' && outfit.top !== 'stamina'
+    this.plates[1].position.set(0, cape ? -0.38 : -0.16, cape ? -0.262 : outfit.top === 'speed' ? -0.155 : -0.12)
+    this.plates[1].rotation.set(cape ? -0.06 : 0.12, Math.PI, 0)
+    this.see(this.solid)
+    return true
+  }
+
+  private buildBody(k: Kits, l: Look, outfit: Outfit): void {
     k.torso.ball(l.shorts, [0, 0.12, 0], [0.33, 0.24, 0.3])
     k.torso.ball(l.shirt, [0, 0.32, 0], [0.35, 0.34, 0.32])
+    const sleeve = outfit.top === 'speed' ? l.fur : l.shirt
     for (const [arm, leg, side] of [['armL', 'legL', 1], ['armR', 'legR', -1]] as const) {
-      k[arm].pill(l.shirt, [side * 0.03, -0.05, 0], 0.11, 0.08, [0, 0, side * 0.25])
+      k[arm].pill(sleeve, [side * 0.03, -0.05, 0], 0.11, 0.08, [0, 0, side * 0.25])
       k[arm].pill(l.fur, [side * 0.09, -0.24, 0], 0.085, 0.2, [0, 0, side * 0.2])
       k[arm].ball(l.belly, [side * 0.13, -0.41, 0], 0.105)
       k[leg].pill(l.shorts, [0, -0.06, 0], 0.135, 0.08)
       k[leg].pill(l.fur, [0, -0.27, 0], 0.095, 0.22)
-      k[leg].ball(l.shoe, [0, -0.49, 0.06], [0.125, 0.105, 0.2])
-      k[leg].ball(l.shirt, [0, -0.44, 0.12], [0.08, 0.075, 0.1])
+      shoe(k[leg], outfit.shoes, side, { shoe: l.shoe, trim: l.shirt })
+    }
+  }
+
+  /** สลับระหว่างตัวทึบกับเงาโปร่งแสง */
+  private see(solid: number): void {
+    this.solid = solid
+    const ghost = solid < 1
+    for (const m of [this.skin, this.bib, this.fire]) {
+      if (m.transparent !== ghost) m.needsUpdate = true
+      m.transparent = ghost
+      m.opacity = solid
+      m.alphaTest = m === this.bib ? solid * 0.5 : 0
+    }
+    for (const { joint, line, pre } of Object.values(this.parts)) {
+      line.visible = !ghost && !joint.userData.bare && joint !== this.parts.blaze.joint
+      pre.visible = ghost && !joint.userData.bare
     }
   }
 
   update(p: Pose): void {
-    const { joints: j, body } = this
+    const { body, look, outfit } = this
+    const j = Object.fromEntries(JOINTS.map((n) => [n, this.parts[n].joint])) as Record<Joint, THREE.Group>
     const t = p.time + this.phase
     const { dt } = p
     this.cycle += dt * (4 + p.speed * 1.15)
     this.lean = ease(this.lean, p.steer, dt, 10)
     let armL: number, armR: number
-    let legL = 0, legR = 0, spread = 0.12, pitch = 0, bob = 0, headX = 0, tilt = 0
+    let legL = 0, legR = 0, spread = 0.12, pitch = 0, bob = 0, headX = 0, headY = 0, tilt = 0, roll = 0, squash = 1
     const wave = Math.sin(this.cycle)
     if (p.mode === 'down') {
       // หน้าทิ่ม แล้วลุกนั่งมึน
       const k = Math.min(1, p.modeTime / 0.18)
-      const up = THREE.MathUtils.smoothstep(p.modeTime, 0.5, 0.8)
+      const up = THREE.MathUtils.smoothstep(p.modeTime, 0.55, 0.9)
       pitch = 1.45 * k * (1 - up)
       bob = 0.1 * k
       legL = -0.5 * k
       legR = 0.3 * k
       armL = armR = -2.6 * k * (1 - up)
       tilt = Math.sin(t * 12) * 0.12
+    } else if (p.mode === 'stun') {
+      // ยืนโงนเงนเห็นดาว
+      const w = Math.sin(t * 9)
+      roll = w * 0.16
+      pitch = 0.1
+      headX = Math.cos(t * 9) * 0.22
+      tilt = w * 0.3
+      legL = -0.12
+      legR = 0.12
+      armL = armR = 0.25
+      spread = 0.55
+    } else if (p.mode === 'flat') {
+      // แบนติดพื้นแล้วเด้งกลับ
+      const up = THREE.MathUtils.smoothstep(p.modeTime, 0.55, 0.8)
+      squash = 0.24 + up * 0.76 + Math.sin(up * Math.PI) * 0.22
+      armL = armR = -1.2 * (1 - up)
+      spread = 1.3 - up
     } else if (p.mode === 'fall') {
       armL = -2.7 + Math.sin(t * 26) * 0.5
       armR = -2.7 - Math.sin(t * 26) * 0.5
@@ -271,6 +393,18 @@ export class AnimalModel {
       armL = armR = -2.8 + Math.sin(t * 12) * 0.25
       spread = 0.35
       tilt = Math.sin(t * 6) * 0.1
+    } else if (p.mode === 'sit') {
+      // นั่งแกว่งขา หันมองเพื่อน นาน ๆ ทีชูมือ
+      const joy = (t * 0.11) % 1 > 0.86
+      legL = -1.32 + Math.sin(t * 2.4) * 0.2
+      legR = -1.32 - Math.sin(t * 2.4) * 0.2
+      armL = joy ? -2.7 + Math.sin(t * 13) * 0.3 : -0.5 + Math.sin(t * 1.3) * 0.06
+      armR = joy ? -2.7 - Math.sin(t * 13) * 0.3 : -0.5 - Math.sin(t * 1.3) * 0.06
+      spread = joy ? 0.35 : 0.22
+      bob = -0.47 + (joy ? Math.abs(Math.sin(t * 6.5)) * 0.08 : Math.sin(t * 2) * 0.012)
+      headY = Math.sin(t * 0.45) * 0.5 * Math.min(1, Math.abs(Math.sin(t * 0.21)) * 1.6)
+      headX = Math.sin(t * 0.9) * 0.05
+      tilt = Math.sin(t * 0.7) * 0.07
     } else if (p.mode === 'idle' || (p.grounded && p.speed < 0.5)) {
       bob = Math.sin(t * 3) * 0.02
       armL = Math.sin(t * 3) * 0.08
@@ -304,33 +438,38 @@ export class AnimalModel {
     j.armL.rotation.z = ease(j.armL.rotation.z, spread, dt)
     j.armR.rotation.z = ease(j.armR.rotation.z, -spread, dt)
     j.head.rotation.x = ease(j.head.rotation.x, headX, dt)
+    j.head.rotation.y = ease(j.head.rotation.y, headY, dt, 6)
     j.head.rotation.z = tilt
     const flap = Math.min(1, p.speed / 10) * (0.12 + Math.abs(wave) * 0.22) + (p.grounded ? 0 : 0.3)
     j.earL.rotation.z = ease(j.earL.rotation.z, flap, dt)
     j.earR.rotation.z = ease(j.earR.rotation.z, -flap, dt)
     j.tail.rotation.y = Math.sin(t * (p.speed > 1 ? 11 : 4)) * 0.35
     j.tail.rotation.x = ease(j.tail.rotation.x, p.grounded ? 0 : THREE.MathUtils.clamp(-p.vy * 0.06, -0.5, 0.6), dt)
+    // ผ้าคลุมปลิวตามความเร็ว นั่งอยู่ก็พาดไปข้างหลัง
+    const blown = outfit?.top !== 'control' ? 0 : p.mode === 'sit' ? 0.5 : 0.06 + Math.min(1, p.speed / 13) * 0.75 + Math.sin(t * 13) * Math.min(1, p.speed / 8) * 0.07 + (p.grounded ? 0 : 0.25)
+    j.back.rotation.x = ease(j.back.rotation.x, blown, dt, 9)
+    j.spin.rotation.y += dt * (3 + p.speed * 2.2)
     this.pitch = ease(this.pitch, pitch, dt, 12)
-    body.rotation.set(this.pitch, 0, this.lean * 0.2)
+    body.rotation.set(this.pitch, 0, this.lean * 0.2 + roll)
     body.position.set(0, bob, 0)
+    body.scale.set(1.45 - squash * 0.45, squash, 1.45 - squash * 0.45)
     // ตีลังกาตอนกระโดดจังหวะสอง หมุนรอบกลางตัว
     if (p.flip > 0) {
       const a = (1 - p.flip) * Math.PI * 2
       body.rotation.x += a
       body.position.set(0, bob + 0.9 - Math.cos(a) * 0.9, -Math.sin(a) * 0.9)
     }
-    if (this.solid !== p.solid) {
-      this.solid = p.solid
-      const ghost = p.solid < 1
-      for (const m of [this.skin, this.bib]) {
-        if (m.transparent !== ghost) m.needsUpdate = true
-        m.transparent = ghost
-        m.opacity = p.solid
-        m.alphaTest = m === this.bib ? p.solid * 0.5 : 0
-      }
-      for (const o of this.solidOnly) o.visible = !ghost
-      for (const o of this.ghostOnly) o.visible = ghost
-    }
+    // ร่างเกรี้ยวกราด: โตขึ้น ตัวแดงเรื่อ เส้นขอบแดง คิ้วขมวด ไฟลุกรอบเท้า
+    this.rage = ease(this.rage, p.rage ? 1 : 0, dt, 9)
+    const k = this.rage < 0.01 ? 0 : this.rage
+    this.root.scale.setScalar(look.size * (1 + GROW * k))
+    this.skin.emissive.setRGB(k * (0.3 + Math.sin(t * 15) * 0.09), k * 0.02, 0)
+    this.ink.color.lerpColors(CALM, FURY, k)
+    j.brow.visible = k > 0.25
+    j.blaze.visible = k > 0
+    j.blaze.scale.set(k, k * (1 + Math.sin(t * 23) * 0.16), k)
+    j.blaze.rotation.y = t * 3
+    if (this.solid !== p.solid) this.see(p.solid)
     body.visible = !p.blink || Math.floor(p.time * 14) % 2 === 0
   }
 }

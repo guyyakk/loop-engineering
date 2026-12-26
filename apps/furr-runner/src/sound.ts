@@ -1,12 +1,18 @@
 import type { CourseId } from './core/course'
 
-export type Effect = 'count' | 'go' | 'jump' | 'jump2' | 'land' | 'stumble' | 'fall' | 'boost' | 'star' | 'ready' | 'skill' | 'smash' | 'quake' | 'win' | 'lose' | 'click'
+export type Effect = 'count' | 'go' | 'jump' | 'jump2' | 'land' | 'stumble' | 'fall' | 'boost' | 'spring' | 'star' | 'ready' | 'rage' | 'smash' | 'quake' | 'win' | 'lose' | 'click'
+  | 'bump' | 'stomp' | 'ram' | 'box' | 'use' | 'ink' | 'weight' | 'slip' | 'block' | 'stuck' | 'wear' | 'buy'
 
 interface Tune { bpm: number; root: number; lead: OscillatorType; melody: readonly (number | null)[]; bass: readonly number[] }
 const _ = null
 /** บันไดเสียงห้าเสียงแบบเพลงพื้นบ้าน ตัวเลขคือลำดับขั้น (5 = ขึ้นอีกคู่แปด) หนึ่งช่อง = เขบ็ตหนึ่งชั้น */
 const SCALE = [0, 2, 4, 7, 9]
-const TUNES: Record<CourseId, Tune> = {
+const TUNES: Record<CourseId | 'lobby', Tune> = {
+  lobby: {
+    bpm: 116, root: 440, lead: 'triangle', bass: [0, 3, 0, 4, 3, 1, 4, 0],
+    melody: [0, _, 2, _, 4, _, 3, 2, 1, _, 3, _, 2, _, _, _, 0, _, 2, _, 4, _, 5, 4, 3, _, 2, 1, 2, _, _, _,
+      5, _, 4, _, 3, _, 4, _, 2, _, 3, _, 1, _, _, _, 0, 1, 2, _, 3, _, 1, _, 0, _, _, 2, 0, _, _, _],
+  },
   rice: {
     bpm: 150, root: 523.25, lead: 'triangle', bass: [0, 0, 3, 3, 4, 4, 3, 0],
     melody: [4, _, 3, 4, 2, _, 1, 2, 0, _, 1, 2, 3, _, 2, _, 4, _, 5, 4, 3, _, 2, 3, 1, 2, 1, 0, 0, _, _, _,
@@ -21,6 +27,22 @@ const TUNES: Record<CourseId, Tune> = {
     bpm: 140, root: 440, lead: 'sine', bass: [0, 3, 4, 3, 0, 3, 1, 3],
     melody: [7, _, _, 5, 6, _, 4, _, 5, _, _, 3, 4, _, _, _, 2, _, 3, _, 4, _, 5, 4, 3, _, 2, _, 0, _, _, _,
       5, _, 7, _, 8, _, 7, 6, 5, _, 6, _, 4, _, _, _, 3, _, 4, 5, 4, _, 3, 2, 1, _, 2, _, 0, _, _, _],
+  },
+  beach: {
+    bpm: 138, root: 466.16, lead: 'triangle', bass: [0, 3, 4, 0, 1, 4, 3, 0],
+    melody: [4, _, _, 5, _, 4, 3, _, 2, _, _, 3, _, 2, 0, _, 1, _, 2, _, 3, _, _, 4, 3, _, 2, _, _, _, _, _,
+      5, _, _, 7, _, 5, 4, _, 5, _, 4, 3, _, _, 2, _, 3, _, 4, 3, 2, _, 1, _, 0, _, _, 2, 0, _, _, _],
+  },
+  snow: {
+    bpm: 132, root: 659.25, lead: 'sine', bass: [0, 4, 3, 4, 0, 1, 3, 0],
+    melody: [5, _, 4, _, 2, _, 4, _, 5, _, 7, _, 5, _, _, _, 4, _, 3, _, 1, _, 3, _, 4, _, _, 2, 2, _, _, _,
+      7, _, 5, _, 6, _, 4, _, 5, _, 3, _, 4, _, _, _, 2, _, 4, _, 3, _, 1, _, 0, _, 1, _, 0, _, _, _],
+  },
+  // วนอยู่กับขั้นที่ 4 เป็นหลัก เสียงจึงออกหม่นและเร่งกว่าด่านอื่น
+  city: {
+    bpm: 172, root: 392, lead: 'square', bass: [4, 4, 1, 1, 3, 3, 0, 4],
+    melody: [4, _, 4, 5, _, 4, _, 2, 4, _, 5, _, 7, _, 5, _, 6, _, 6, 5, _, 6, _, 4, 5, _, 4, _, 2, _, _, _,
+      3, _, 3, 4, _, 3, _, 1, 3, _, 4, _, 5, _, 7, _, 9, _, 7, 5, _, 7, 5, 4, 2, _, 3, _, 4, _, _, _],
   },
 }
 
@@ -38,6 +60,7 @@ export class Sound {
   private step = 0
   private next = 0
   private timer = 0
+  private readonly played = new Map<Effect, number>()
 
   constructor(private on: boolean) {}
 
@@ -108,6 +131,9 @@ export class Sound {
     const { ctx } = this
     if (!ctx || !this.on || ctx.state !== 'running') return
     const t = ctx.currentTime
+    // เหตุการณ์เดียวกันหลายตัวพร้อมกัน (เช่นกระทืบล้มทั้งแถว) ดังครั้งเดียวพอ
+    if (t - (this.played.get(effect) ?? -1) < 0.05) return
+    this.played.set(effect, t)
     const run = (notes: readonly number[], gap: number, length: number, volume: number, type: OscillatorType): void => notes.forEach((f, i) => this.note(t + i * gap, f, length, volume, type))
     switch (effect) {
       case 'click': return this.note(t, 620, 0.07, 0.16, 'triangle', 760)
@@ -127,9 +153,46 @@ export class Sound {
       case 'fall':
         this.noise(t + 0.6, 0.35, 0.3, 'bandpass', 900)
         return this.note(t, 950, 0.65, 0.22, 'sine', 170)
-      case 'skill':
-        this.noise(t, 0.35, 0.18, 'highpass', 2400)
-        return run([523, 659, 784, 1047, 1319], 0.045, 0.22, 0.24, 'square')
+      case 'rage':
+        // คำรามแล้วพุ่งขึ้น
+        this.noise(t, 0.5, 0.35, 'bandpass', 520)
+        this.note(t, 74, 0.55, 0.42, 'sawtooth', 190)
+        return run([392, 523, 659, 784, 1047, 1319], 0.05, 0.24, 0.2, 'square')
+      case 'spring':
+        this.note(t, 210, 0.2, 0.32, 'sine', 820)
+        return this.note(t + 0.1, 420, 0.16, 0.16, 'triangle', 1180)
+      case 'bump':
+        this.noise(t, 0.13, 0.5, 'lowpass', 900)
+        return this.note(t, 210, 0.2, 0.36, 'square', 70)
+      case 'stomp':
+        this.noise(t, 0.1, 0.35, 'lowpass', 500)
+        return this.note(t + 0.03, 180, 0.26, 0.4, 'triangle', 900)
+      case 'ram':
+        this.noise(t, 0.28, 0.5, 'lowpass', 1500)
+        this.note(t, 140, 0.3, 0.4, 'sawtooth', 48)
+        return this.note(t + 0.08, 500, 0.4, 0.18, 'sine', 1500)
+      case 'box': return run([659, 880, 1175, 1568], 0.045, 0.13, 0.22, 'triangle')
+      case 'use':
+        this.noise(t, 0.2, 0.25, 'bandpass', 1100)
+        return this.note(t, 380, 0.17, 0.26, 'triangle', 980)
+      case 'ink':
+        this.noise(t, 0.3, 0.5, 'lowpass', 480)
+        return this.note(t, 320, 0.3, 0.32, 'sine', 62)
+      case 'weight':
+        this.note(t, 186, 0.4, 0.26, 'square', 176)
+        this.note(t, 263, 0.3, 0.16, 'square', 255)
+        return this.note(t, 92, 0.35, 0.45, 'sine', 40)
+      case 'slip':
+        this.note(t, 1250, 0.34, 0.26, 'sine', 230)
+        return this.noise(t + 0.3, 0.14, 0.4, 'lowpass', 620)
+      case 'block':
+        this.noise(t, 0.08, 0.2, 'highpass', 3000)
+        return this.note(t, 760, 0.11, 0.34, 'sine', 2100)
+      case 'stuck': return run([150, 118], 0.09, 0.09, 0.26, 'square')
+      case 'wear':
+        this.noise(t, 0.12, 0.16, 'highpass', 1800)
+        return run([784, 1175], 0.06, 0.14, 0.2, 'triangle')
+      case 'buy': return run([988, 1319, 1568, 2093], 0.07, 0.2, 0.22, 'triangle')
       case 'smash': return this.noise(t, 0.3, 0.5, 'lowpass', 1300)
       case 'quake':
         this.noise(t, 0.7, 0.6, 'lowpass', 180)
@@ -139,13 +202,15 @@ export class Sound {
     }
   }
 
-  /** calm = หน้าเลือกตัวละคร เล่นช้าและเบา */
-  music(id: CourseId | null, calm = false): void {
-    this.tune = id ? TUNES[id] : null
-    this.pace = calm ? 0.72 : 1
+  /** ในห้องเล่นเบากว่าในสนาม เรียกซ้ำด้วยเพลงเดิมเพลงเล่นต่อไม่เริ่มใหม่ */
+  music(id: CourseId | 'lobby' | null): void {
+    const tune = id ? TUNES[id] : null
+    if (tune && tune === this.tune) return
+    this.tune = tune
+    this.pace = 1
     this.step = 0
     this.next = 0
-    if (this.ctx && this.band) this.band.gain.setTargetAtTime(calm ? 0.5 : 0.8, this.ctx.currentTime, 0.1)
+    if (this.ctx && this.band) this.band.gain.setTargetAtTime(id === 'lobby' ? 0.5 : 0.8, this.ctx.currentTime, 0.1)
     if (this.tune && !this.timer) this.timer = window.setInterval(() => this.schedule(), 90)
     if (!this.tune && this.timer) {
       window.clearInterval(this.timer)
